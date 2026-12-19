@@ -57,7 +57,7 @@ jobs:
             echo
             echo "Build provenance: \`gh attestation verify thunderule-$VERSION.xpi --repo $GITHUB_REPOSITORY\`"
           } >> release-notes.md
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: web-ext-artifacts/*.xpi
       - name: Publish the release
