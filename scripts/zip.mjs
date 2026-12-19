@@ -1,11 +1,12 @@
 /**
  * Minimal, dependency-free ZIP writer.
  *
- * It produces byte-identical archives for identical input (sorted entries,
- * fixed timestamps, no extra fields), which makes release builds
- * reproducible: anyone can rebuild a tagged version and compare checksums.
+ * It produces byte-identical archives for identical input on every machine:
+ * sorted entries, fixed timestamps, no extra fields, and files stored without
+ * compression. Compressed bytes would depend on the zlib build of the Node.js
+ * that runs the build, so a release could not be verified by rebuilding it.
  */
-import { crc32, deflateRawSync } from 'node:zlib';
+import { crc32 } from 'node:zlib';
 
 // 1980-01-01 00:00:00, the earliest date the ZIP format can express.
 const DOS_TIME = 0;
@@ -38,9 +39,8 @@ export function createZip(files) {
     seen.add(name);
     const nameBytes = Buffer.from(name, 'utf8');
     const raw = Buffer.from(data);
-    const deflated = deflateRawSync(raw, { level: 9 });
-    const stored = deflated.length >= raw.length;
-    const body = stored ? raw : deflated;
+    const stored = true;
+    const body = raw;
     const checksum = crc32(raw);
 
     const local = Buffer.alloc(30);

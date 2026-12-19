@@ -4,6 +4,14 @@ All notable changes to Thunderule are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.1]
+
+### Fixed
+
+- The release package is now byte-identical no matter where it is built.
+  Its files are stored uncompressed, because compressed bytes depended on the
+  zlib build of the machine. The content is the same as in 0.1.0.
+
 ## [0.1.0]
 
 First release.

@@ -148,14 +148,13 @@ describe('createZip: archive validity', () => {
     expect(names[0]).toBe('background/main.js');
   });
 
-  it('deflates compressible data and stores incompressible data', () => {
+  it('stores every file uncompressed, so the bytes do not depend on a zlib build', () => {
     const entries = parseZip(createZip(sample));
-    const repeated = entries.find((e) => e.name === 'background/main.js')!;
-    expect(repeated.method).toBe(8);
-    expect(repeated.compressedSize).toBeLessThan(repeated.size / 4);
-    const random = entries.find((e) => e.name === 'icons/icon.png')!;
-    expect(random.method).toBe(0);
-    expect(random.compressedSize).toBe(random.size);
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      expect(entry.method, entry.name).toBe(0);
+      expect(entry.compressedSize, entry.name).toBe(entry.size);
+    }
   });
 
   it('handles an empty file: size 0, CRC 0, stored', () => {

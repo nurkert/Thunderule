@@ -1,6 +1,6 @@
 {
   "name": "thunderule",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A fast, modern rule manager for Thunderbird's native message filters.",
   "private": true,
   "type": "module",
