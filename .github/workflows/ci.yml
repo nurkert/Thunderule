@@ -18,7 +18,7 @@ jobs:
     name: Lint, types, unit tests, build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -50,7 +50,7 @@ jobs:
     name: UI tests (headless Firefox, mocked Thunderbird)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -79,7 +79,7 @@ jobs:
           - name: release, latest
             url: https://download.mozilla.org/?product=thunderbird-latest-ssl&os=linux64&lang=en-US
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: 24
