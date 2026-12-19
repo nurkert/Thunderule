@@ -19,9 +19,11 @@
       oklch(0.945 0.006 205 / 0.92),
       oklch(0.2 0.008 210 / 0.92)
     ); /* Seitenleiste */
+    /* Nearly opaque on purpose: where the engine does not render the backdrop
+       blur (software rendering), text behind a menu must not show through. */
     --c-material: light-dark(
-      oklch(0.99 0.002 215 / 0.78),
-      oklch(0.26 0.007 215 / 0.78)
+      oklch(0.99 0.002 215 / 0.95),
+      oklch(0.26 0.007 215 / 0.95)
     ); /* Menue, Popover, Sheet */
     --c-border: light-dark(
       oklch(0.89 0.003 215),

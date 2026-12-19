@@ -1236,7 +1236,7 @@ input[type='checkbox']:focus-visible {
   align-items: center;
   gap: var(--s-2);
   padding: 6px 6px 6px 14px;
-  background: oklch(0.2 0.006 215 / 0.84);
+  background: oklch(0.2 0.006 215 / 0.95);
   border-radius: 14px;
   box-shadow:
     0 0 0 0.5px oklch(1 0 0 / 0.14),

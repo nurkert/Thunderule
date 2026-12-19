@@ -132,6 +132,13 @@ uiTest(ui, 'folders: a nested folder is created from the picker', async () => {
   await ui.clickText('.group__add .btn', 'Aktion');
   await ui.setValue(SEL.actionType, 'move');
   await ui.click('.row--action .folder-select');
+  // Opening the picker resets its search field; type only once it has taken focus.
+  await ui.until(
+    'picker ready',
+    'return document.activeElement === document.querySelector(arguments[0]);',
+    ['.picker__search input']
+  );
+  await ui.settle();
   await ui.setValue('.picker__search input', 'Kunden/Nordhafen/2026');
   await ui.clickText('.picker__item--create', 'Kunden/Nordhafen/2026');
   await ui.until(
