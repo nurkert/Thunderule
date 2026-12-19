@@ -7,6 +7,7 @@ import './styles/app.css';
 import './styles/flows.css';
 import './styles/log.css';
 import './styles/settings.css';
+import './styles/features.css';
 
 document.documentElement.lang = language;
 render(<App />, document.getElementById('app')!);

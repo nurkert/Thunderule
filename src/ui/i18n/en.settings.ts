@@ -49,6 +49,9 @@ export const enSettings: Record<keyof typeof deSettings, string> = {
   setImportErr_newerVersion:
     'The file was created with a newer version of Thunderule. Update the add-on and try again.',
   setImportErr_invalidRule: 'The file contains an invalid rule. Export it again from Thunderule.',
+  setImportErr_noAccountMatch:
+    'The file holds rules of several accounts, but none for this account. Import it into the account with the same name.',
+  setExportAll: 'Export all accounts',
   setImportErr_other: 'The file could not be read: {detail}',
   setImportSummary_one: '{file}: {count} rule found. Nothing has been imported yet.',
   setImportSummary_other: '{file}: {count} rules found. Nothing has been imported yet.',

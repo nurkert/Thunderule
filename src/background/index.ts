@@ -3,8 +3,10 @@
  * the selected messages" in Thunderbird's message list, and retires
  * temporary rules once their last day has passed.
  */
+import { mergeParts, targetsOf } from '../shared/alternatives';
 import { dueRules, pruneExpiry, setExpiry, toIsoDate } from '../shared/expiry';
 import type { ExpiryMap } from '../shared/expiry';
+import type { StoredRule } from '../shared/model';
 
 const UI_PATH = 'ui/index.html';
 const EXPIRY_ALARM = 'thunderule-expiry';
@@ -59,10 +61,11 @@ async function enforceExpiry(): Promise<void> {
   if (!Object.keys(map).length) {
     return;
   }
-  const existing: Record<string, { name: string; enabled: boolean; index: number }[]> = {};
+  const existing: Record<string, StoredRule[]> = {};
   for (const accountId of Object.keys(map)) {
     try {
-      existing[accountId] = (await messenger.thunderule.listRules(accountId)).rules;
+      // The expiry is kept per rule as shown in Thunderule, alternatives merged.
+      existing[accountId] = mergeParts((await messenger.thunderule.listRules(accountId)).rules);
     } catch {
       // The account may be gone or offline; leave its entries alone.
     }
@@ -73,15 +76,15 @@ async function enforceExpiry(): Promise<void> {
     if (!rule) {
       continue;
     }
-    const target = { index: rule.index, name: rule.name };
+    const targets = targetsOf(rule);
     try {
       if (due.then === 'delete') {
-        const list = await messenger.thunderule.deleteRules(due.accountId, [target]);
-        existing[due.accountId] = list.rules;
+        const list = await messenger.thunderule.deleteRules(due.accountId, targets);
+        existing[due.accountId] = mergeParts(list.rules);
         map = setExpiry(map, due.accountId, due.name, null);
       } else {
-        const list = await messenger.thunderule.setRulesEnabled(due.accountId, [target], false);
-        existing[due.accountId] = list.rules;
+        const list = await messenger.thunderule.setRulesEnabled(due.accountId, targets, false);
+        existing[due.accountId] = mergeParts(list.rules);
       }
     } catch (error) {
       console.warn('Thunderule: could not retire an expired rule', due, error);

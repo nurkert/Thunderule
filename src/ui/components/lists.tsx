@@ -233,10 +233,28 @@ export function FolderSelect(props: FolderSelectProps): JSX.Element {
   }, [accounts.value, props.accountId, props.onlyAccount, query]);
 
   const flat = groups.flatMap((group) => group.folders);
-  const createName = (query.trim() || props.suggestion || '').replace(/\//g, ' ').trim();
-  const exact = flat.some((folder) => folder.name.toLowerCase() === createName.toLowerCase());
+  // "Kunden/Neu" creates nested folders; slashes at the ends mean nothing.
+  const createName = (query.trim() || props.suggestion || '')
+    .split('/')
+    .map((segment) => segment.trim())
+    .filter(Boolean)
+    .join('/');
+  const exact = flat.some(
+    (folder) =>
+      folder.accountId === props.accountId &&
+      (folder.path.toLowerCase() === `/${createName.toLowerCase()}` ||
+        (!createName.includes('/') && folder.name.toLowerCase() === createName.toLowerCase()))
+  );
   const canCreate = !!props.allowCreate && !!createName && !exact;
-  const optionCount = flat.length + (canCreate ? 1 : 0);
+  // A new folder can also go below the folder that is currently chosen.
+  const chosen = props.value ? findFolder(props.value) : undefined;
+  const parent = canCreate && chosen && chosen.accountId === props.accountId ? chosen : undefined;
+  const creates: (FlatFolder | undefined)[] = canCreate
+    ? parent
+      ? [undefined, parent]
+      : [undefined]
+    : [];
+  const optionCount = flat.length + creates.length;
 
   useEffect(() => {
     if (open) {
@@ -258,14 +276,13 @@ export function FolderSelect(props: FolderSelectProps): JSX.Element {
     button.current?.focus();
   };
 
-  const create = async (): Promise<void> => {
-    const account = accountById(props.accountId);
-    if (!account || creating) {
+  const create = async (below?: FlatFolder): Promise<void> => {
+    if (creating) {
       return;
     }
     setCreating(true);
     try {
-      choose(refOf(await createFolder(account, createName)));
+      choose(refOf(await createFolder(props.accountId, createName, below)));
     } catch (error) {
       reportError(error);
     } finally {
@@ -283,8 +300,8 @@ export function FolderSelect(props: FolderSelectProps): JSX.Element {
       const folder = flat[active];
       if (folder) {
         choose(refOf(folder));
-      } else if (canCreate) {
-        void create();
+      } else if (active - flat.length < creates.length && active >= flat.length) {
+        void create(creates[active - flat.length]);
       }
     }
   };
@@ -368,23 +385,29 @@ export function FolderSelect(props: FolderSelectProps): JSX.Element {
               </div>
             ))}
             {!flat.length && !canCreate && <div class="picker__empty">{t('noFolderFound')}</div>}
-            {canCreate && (
+            {creates.map((below, offset) => (
               <button
-                id={`${pickerId}-opt-${flat.length}`}
+                key={below?.id ?? 'root'}
+                id={`${pickerId}-opt-${flat.length + offset}`}
                 tabIndex={-1}
                 type="button"
                 role="option"
                 aria-selected="false"
-                class={`picker__item picker__item--create${active === flat.length ? ' is-active' : ''}`}
+                class={`picker__item picker__item--create${active === flat.length + offset ? ' is-active' : ''}`}
                 disabled={creating}
-                onMouseEnter={() => setActive(flat.length)}
-                onClick={() => void create()}
+                onMouseEnter={() => setActive(flat.length + offset)}
+                onClick={() => void create(below)}
               >
                 <Icon name="plus" size={14} />
-                <span>{t('createFolder', { name: createName })}</span>
+                <span>
+                  {below
+                    ? t('createSubfolder', { name: createName, parent: below.name })
+                    : t('createFolder', { name: createName })}
+                </span>
               </button>
-            )}
+            ))}
           </div>
+          {props.allowCreate && <p class="picker__hint">{t('createFolderHint')}</p>}
         </Popover>
       )}
     </>

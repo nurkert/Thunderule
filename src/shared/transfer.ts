@@ -8,6 +8,8 @@ import type { Action, FolderRef, Rule, Term } from './model';
 
 export const EXPORT_FORMAT = 'thunderule-rules';
 export const EXPORT_VERSION = 1;
+/** A file that holds the rules of several accounts, one ExportFile each. */
+export const EXPORT_SET_FORMAT = 'thunderule-rule-set';
 
 export interface ExportFile {
   format: typeof EXPORT_FORMAT;
@@ -42,6 +44,9 @@ function cleanTerm(term: Term): Term {
   }
   if (term.customId !== undefined) {
     out.customId = term.customId;
+  }
+  if (term.startsBlock) {
+    out.startsBlock = true;
   }
   return out;
 }
@@ -85,13 +90,30 @@ export function exportRules(
   };
 }
 
-export function serializeExport(file: ExportFile): string {
+export interface ExportSet {
+  format: typeof EXPORT_SET_FORMAT;
+  version: number;
+  exportedAt: string;
+  accounts: ExportFile[];
+}
+
+export function exportRuleSet(files: ExportFile[], now = new Date()): ExportSet {
+  return {
+    format: EXPORT_SET_FORMAT,
+    version: EXPORT_VERSION,
+    exportedAt: now.toISOString(),
+    accounts: files,
+  };
+}
+
+export function serializeExport(file: ExportFile | ExportSet): string {
   return `${JSON.stringify(file, null, 2)}\n`;
 }
 
 export class ImportError extends Error {
   constructor(
-    public readonly code: 'notJson' | 'wrongFormat' | 'newerVersion' | 'invalidRule',
+    public readonly code:
+      'notJson' | 'wrongFormat' | 'newerVersion' | 'invalidRule' | 'noAccountMatch',
     detail?: string
   ) {
     super(detail ? `${code}: ${detail}` : code);
@@ -112,8 +134,13 @@ function parseRule(raw: unknown, position: number): Rule {
   if (typeof raw.name !== 'string' || !raw.name.trim()) {
     throw bad('name missing');
   }
-  if (raw.match !== 'all' && raw.match !== 'any' && raw.match !== 'everything') {
-    throw bad('match must be all, any or everything');
+  if (
+    raw.match !== 'all' &&
+    raw.match !== 'any' &&
+    raw.match !== 'blocks' &&
+    raw.match !== 'everything'
+  ) {
+    throw bad('match must be all, any, blocks or everything');
   }
   if (!Array.isArray(raw.terms) || !Array.isArray(raw.actions)) {
     throw bad('terms and actions must be lists');
@@ -177,12 +204,35 @@ function parseRule(raw: unknown, position: number): Rule {
   };
 }
 
-export function parseExport(text: string): ExportFile {
+/**
+ * Reads an export. A file with several accounts yields the rules of the
+ * account named in `prefer` (by id, then by name), or of its only account.
+ */
+export function parseExport(text: string, prefer?: { id: string; name: string }): ExportFile {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
     throw new ImportError('notJson');
+  }
+  if (isRecord(data) && data.format === EXPORT_SET_FORMAT) {
+    if (typeof data.version !== 'number' || !Array.isArray(data.accounts)) {
+      throw new ImportError('wrongFormat');
+    }
+    if (data.version > EXPORT_VERSION) {
+      throw new ImportError('newerVersion', String(data.version));
+    }
+    const entries = data.accounts.filter(isRecord);
+    const accountOf = (entry: Record<string, unknown>): Record<string, unknown> =>
+      isRecord(entry.account) ? entry.account : {};
+    const chosen =
+      entries.find((entry) => prefer && accountOf(entry).id === prefer.id) ??
+      entries.find((entry) => prefer && accountOf(entry).name === prefer.name) ??
+      (entries.length === 1 ? entries[0] : undefined);
+    if (!chosen) {
+      throw new ImportError('noAccountMatch');
+    }
+    data = chosen;
   }
   if (!isRecord(data) || data.format !== EXPORT_FORMAT || !Array.isArray(data.rules)) {
     throw new ImportError('wrongFormat');

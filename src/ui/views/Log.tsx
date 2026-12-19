@@ -4,6 +4,8 @@
  * summary that also exposes rules that never matched.
  */
 import type { JSX } from 'preact';
+import { RuleHistory } from './History';
+import { baseName } from '../../shared/alternatives';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isProtectionRule } from '../../shared/protection';
 import type { ActionType, LogEntry } from '../../shared/model';
@@ -14,7 +16,7 @@ import { formatDateTime, formatListDate, formatNumber, plural, t } from '../i18n
 import type { MessageKey } from '../i18n';
 import { errorText, reportError, setLogging, toast, undoRun } from '../state/actions';
 import type { RunRecord } from '../state/store';
-import { rulesByAccount, rulesOf, runs, visibleAccounts } from '../state/store';
+import { canUndoRun, rulesByAccount, rulesOf, runs, visibleAccounts } from '../state/store';
 
 const api = messenger.thunderule;
 const ROW_HEIGHT = 32;
@@ -149,7 +151,8 @@ export function LogView(): JSX.Element {
           const rows = result.entries.map<Row>((entry) => ({
             accountId: account.id,
             accountName: account.name,
-            entry,
+            // Alternatives are logged under their own filter names; show the rule they belong to.
+            entry: { ...entry, rule: baseName(entry.rule) },
             haystack: `${entry.author}\n${entry.subject}`.toLowerCase(),
           }));
           const log: AccountLog = {
@@ -257,6 +260,8 @@ export function LogView(): JSX.Element {
         </div>
         <RunList multi={multi} />
       </section>
+
+      <RuleHistory />
 
       <section class="group log-entries" aria-labelledby="log-entries-head">
         <div class="group__head">
@@ -439,7 +444,7 @@ function RunList(props: { multi: boolean }): JSX.Element {
 
 function RunItem({ run, multi }: { run: RunRecord; multi: boolean }): JSX.Element {
   const [busy, setBusy] = useState(false);
-  const canUndo = run.moves.length > 0 && !run.undone;
+  const canUndo = canUndoRun(run);
   const names = run.ruleNames.join(', ') || t('logRunNoRules');
   const folders = run.folders.map((folder) => folder.name).join(', ');
   const account = multi ? visibleAccounts.value.find((a) => a.id === run.accountId)?.name : '';

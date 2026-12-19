@@ -471,7 +471,8 @@ describe('describeAction', () => {
     ]);
     for (const type of ACTION_TYPES) {
       const kinds = new Set(describeAction(sampleAction(type), phrasesEn).map((s) => s.kind));
-      const dangerous = type === 'delete' || type === 'forward' || type === 'deleteFromPop';
+      // Deleting loses mail; forwarding and replying send mail out.
+      const dangerous = ['delete', 'forward', 'reply', 'deleteFromPop'].includes(type);
       expect(kinds.has('danger'), type).toBe(dangerous);
     }
   });
@@ -550,6 +551,11 @@ function sampleAction(type: Action['type']): Action {
     case 'forward':
       return { type, value: 'a@b.de' };
     case 'reply':
+      // The value Thunderbird stores for a reply template.
+      return {
+        type,
+        value: 'mailbox://nobody@Local%20Folders/Templates?messageId=a@b&subject=Abwesend',
+      };
     case 'custom':
       return { type, value: 'x' };
     default:

@@ -6,7 +6,7 @@ import { signal } from '@preact/signals';
 import type { Expiry } from '../../shared/expiry';
 import { emptyRule, targetOf, toRule } from '../../shared/model';
 import type { FolderRef, Rule, StoredRule } from '../../shared/model';
-import { draft, expiryOf, inboxOf } from './store';
+import { draft, expiryOf, inboxOf, projectOf } from './store';
 
 export const VIEWS = ['cleanup', 'rules', 'selection', 'log', 'settings', 'editor'] as const;
 export type View = (typeof VIEWS)[number];
@@ -69,6 +69,8 @@ export async function openEditorForRule(accountId: string, rule: StoredRule): Pr
     accountId,
     rule: toRule(rule),
     target: targetOf(rule),
+    originalName: rule.name,
+    project: projectOf(accountId, rule.name),
     original: toRule(rule),
     expiry: expiryOf(accountId, rule.name),
     previewFolders: inboxRef(accountId),
@@ -95,6 +97,8 @@ export async function openEditorForDraft(
       ...preset,
     },
     target: null,
+    originalName: null,
+    project: '',
     original: null,
     expiry: options.expiry ?? null,
     previewFolders: options.previewFolders?.length ? options.previewFolders : inboxRef(accountId),

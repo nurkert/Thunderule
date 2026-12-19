@@ -276,6 +276,10 @@ function readTerms(filter) {
     const and = native[1].booleanAnd;
     match = and ? "all" : "any";
     if (native.slice(1).some(t => t.booleanAnd != and)) {
+      // Mixed "and"/"or" in one filter stays locked on purpose: Thunderbird's
+      // search and its filter engine evaluate such a chain differently
+      // (verified on Thunderbird 153), so no preview could be trusted.
+      // Thunderule expresses alternatives as several plain filters instead.
       lock = lock ?? "mixedBoolean";
     }
   }
@@ -484,6 +488,10 @@ function writeTerms(filter, rule) {
   }
   if (!Array.isArray(rule.terms) || !rule.terms.length) {
     throw fail("NO_TERMS");
+  }
+  if (rule.match == "blocks") {
+    // Alternatives are split into several filters before they get here.
+    throw fail("INVALID_TERM", "alternatives must be saved as separate filters");
   }
   const and = rule.match != "any";
   filter.searchTerms = rule.terms.map(t => writeTerm(filter, t, and));
@@ -1173,7 +1181,16 @@ var thunderule = class extends ExtensionCommon.ExtensionAPI {
             result.watched++;
           }
           if (result.ids) {
-            result.ids.push({ id: hdr.messageId, folder: info.path, accountId: info.accountId });
+            // With the state before a run, the run can be taken back later.
+            result.ids.push({
+              id: hdr.messageId,
+              folder: info.path,
+              accountId: info.accountId,
+              read: hdr.isRead,
+              flagged: hdr.isFlagged,
+              tags: hdr.getStringProperty("keywords").split(" ").filter(Boolean),
+              priority: hdr.priority,
+            });
           }
           if (i < limit || (watched && result.messages.length < limit + 50)) {
             const message = convertMessage(hdr, info);
@@ -1224,6 +1241,77 @@ var thunderule = class extends ExtensionCommon.ExtensionAPI {
         });
       });
       return { folders: folders.map(folderInfoOf) };
+    }
+
+    /**
+     * Puts read state, star, tags and priority of messages back to what they
+     * were before a run. Messages are addressed by Message-ID within a folder.
+     */
+    async function restoreMessages(request) {
+      const folder = getFolder(request.folder);
+      const database = folder.msgDatabase;
+      let restored = 0;
+      const apply = (ids, change) => {
+        const headers = (ids ?? []).map(id => database.getMsgHdrForMessageID(id)).filter(Boolean);
+        if (headers.length) {
+          change(headers);
+          restored += headers.length;
+        }
+      };
+      apply(request.markUnread, headers => folder.markMessagesRead(headers, false));
+      apply(request.markRead, headers => folder.markMessagesRead(headers, true));
+      apply(request.unflag, headers => folder.markMessagesFlagged(headers, false));
+      for (const [tag, ids] of Object.entries(request.removeTags ?? {})) {
+        if (/^[^\s()]+$/.test(tag)) {
+          apply(ids, headers => folder.removeKeywordsFromMessages(headers, tag));
+        }
+      }
+      for (const [priority, ids] of Object.entries(request.priorities ?? {})) {
+        const value = Number(priority);
+        if (Number.isInteger(value) && value >= 0 && value <= 6) {
+          apply(ids, headers => {
+            for (const hdr of headers) {
+              hdr.priority = value;
+            }
+          });
+        }
+      }
+      return { restored };
+    }
+
+    /** Message templates a "reply with template" action can use, as Thunderbird lists them. */
+    function listTemplates(server) {
+      const identities = [...MailServices.accounts.getIdentitiesForServer(server)];
+      if (!identities.length && MailServices.accounts.defaultAccount?.defaultIdentity) {
+        identities.push(MailServices.accounts.defaultAccount.defaultIdentity);
+      }
+      const templates = [];
+      const scanned = new Set();
+      for (const identity of identities) {
+        let folder = null;
+        try {
+          folder = MailUtils.getExistingFolder(identity.templatesFolderURI);
+        } catch (e) {
+          // No templates folder for this identity.
+        }
+        if (!folder || scanned.has(folder.URI)) {
+          continue;
+        }
+        scanned.add(folder.URI);
+        try {
+          for (const hdr of folder.msgDatabase.enumerateMessages()) {
+            const subject = hdr.mime2DecodedSubject;
+            templates.push({
+              // The exact value Thunderbird's own filter editor stores.
+              uri: `${folder.URI}?messageId=${hdr.messageId}&subject=${subject}`,
+              subject,
+            });
+          }
+        } catch (e) {
+          console.warn("Thunderule: cannot read templates folder", folder.URI, e);
+        }
+      }
+      return templates;
     }
 
     async function undoMove(request) {
@@ -1463,6 +1551,7 @@ var thunderule = class extends ExtensionCommon.ExtensionAPI {
         addressBooks: [],
         customTerms: [],
         customActions: [],
+        templates: [],
       };
       if (!server.canHaveFilters) {
         return capabilities;
@@ -1512,6 +1601,7 @@ var thunderule = class extends ExtensionCommon.ExtensionAPI {
       for (const term of MailServices.filters.getCustomTerms()) {
         capabilities.customTerms.push({ id: term.id, name: term.name });
       }
+      capabilities.templates = listTemplates(server);
       for (const action of MailServices.filters.getCustomActions()) {
         capabilities.customActions.push({ id: action.id, name: action.name });
       }
@@ -1614,6 +1704,7 @@ var thunderule = class extends ExtensionCommon.ExtensionAPI {
 
         runRules,
         undoMove,
+        restoreMessages,
 
         async explainMessage(request) {
           return explainMessage(request);

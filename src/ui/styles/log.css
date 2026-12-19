@@ -19,7 +19,11 @@
   display: grid;
   gap: var(--s-1);
   padding: var(--s-2) 0;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: 0.5px solid var(--c-sep);
+}
+
+.log-account:last-child {
+  border-bottom: 0;
 }
 
 .log-account__main {
@@ -64,7 +68,7 @@
   gap: var(--s-3);
   min-height: 36px;
   padding: var(--s-1) 0;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: 0.5px solid var(--c-sep);
   font-size: var(--fs-sm);
 }
 
@@ -153,24 +157,29 @@
     'account last';
   gap: 0 var(--s-2);
   width: 100%;
-  padding: var(--s-1) var(--s-2);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-2);
-  background: var(--c-surface);
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--c-surface-2);
   color: var(--c-text);
   font: inherit;
   font-size: var(--fs-sm);
   text-align: left;
   cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
 }
 
 .log-sum:hover:not(:disabled) {
-  background: var(--c-surface-2);
+  background: color-mix(in oklab, var(--c-surface-2), var(--c-text) 6%);
+}
+
+.log-sum:active:not(:disabled) {
+  background: color-mix(in oklab, var(--c-surface-2), var(--c-text) 12%);
 }
 
 .log-sum[aria-pressed='true'] {
-  background: var(--c-selected);
-  border-color: var(--c-accent);
+  background: color-mix(in oklab, var(--c-surface-2), var(--c-accent) 16%);
+  box-shadow: 0 0 0 1.5px var(--c-accent);
 }
 
 .log-sum:disabled {
@@ -212,9 +221,11 @@
 /* Entry list ------------------------------------------------------------------ */
 
 .log-table {
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-2);
+  border-radius: var(--r-3);
   background: var(--c-surface);
+  box-shadow:
+    0 0 0 0.5px var(--c-border),
+    var(--shadow-2);
   overflow: hidden;
   transition: opacity var(--dur-1) var(--ease);
 }
@@ -237,13 +248,15 @@
   gap: var(--s-3);
   height: 32px;
   padding: 0 var(--s-3);
-  border-bottom: 1px solid var(--c-border);
+  background: linear-gradient(var(--c-sep), var(--c-sep)) no-repeat bottom 0 left 12px /
+    calc(100% - 24px) 1px;
   font-size: var(--fs-sm);
 }
 
 .log-row--head {
   height: 30px;
   background: var(--c-surface-2);
+  border-bottom: 0.5px solid var(--c-border);
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--c-text-muted);
@@ -278,7 +291,7 @@
   gap: var(--s-2);
   justify-content: flex-end;
   padding-top: var(--s-4);
-  border-top: 1px solid var(--c-border);
+  border-top: 0.5px solid var(--c-sep);
 }
 
 @media (max-width: 900px) {
@@ -303,7 +316,18 @@
 /* Shared scale with the other views (review round 2). */
 .log > .group > .group__head h2 {
   font-size: var(--fs-lg);
-  font-weight: 650;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Sections are inset cards on the grey window. */
+.log > .group {
+  padding: var(--s-4) var(--s-5) var(--s-5);
+  background: var(--c-surface);
+  border-radius: var(--r-3);
+  box-shadow:
+    0 0 0 0.5px var(--c-border),
+    var(--shadow-2);
 }
 
 .log .empty {
@@ -320,5 +344,9 @@
 }
 
 .log-accounts {
-  max-width: 760px;
+  max-width: none;
+}
+
+.log-table .log-row:last-child {
+  background-image: none;
 }

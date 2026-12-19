@@ -19,7 +19,8 @@ import {
   retargetTerm,
   valueKind,
 } from '../../shared/fields';
-import { ACTION_TYPES, FIELDS, PRIORITIES, STATUSES, toRule } from '../../shared/model';
+import { templateSubject } from '../../shared/describe';
+import { ACTION_TYPES, FIELDS, PRIORITIES, STATUSES, targetOf, toRule } from '../../shared/model';
 import type {
   Action,
   ActionType,
@@ -30,6 +31,7 @@ import type {
   Term,
   Triggers,
 } from '../../shared/model';
+import { projectNames } from '../../shared/labels';
 import { hasErrors, suggestName, uniqueName, validateRule } from '../../shared/validate';
 import type { Issue } from '../../shared/validate';
 import { Icon } from '../components/Icon';
@@ -47,6 +49,8 @@ import {
   capabilitiesOf,
   draft,
   effectiveSettings,
+  projectOf,
+  projects,
   rulesOf,
   tagName,
   tags,
@@ -404,6 +408,28 @@ function ActionValue(props: {
           onInput={(event) => props.onChange({ ...action, value: event.currentTarget.value })}
         />
       );
+    case 'template': {
+      const templates = capabilitiesOf(props.accountId)?.templates ?? [];
+      const current = String(action.value ?? '');
+      return (
+        <select
+          class="field"
+          aria-label={t('chooseTemplate')}
+          value={current}
+          onChange={(event) => props.onChange({ ...action, value: event.currentTarget.value })}
+        >
+          <option value="">{t('chooseTemplate')}</option>
+          {templates.map((template) => (
+            <option key={template.uri} value={template.uri}>
+              {template.subject}
+            </option>
+          ))}
+          {current && !templates.some((template) => template.uri === current) && (
+            <option value={current}>{templateSubject(current) || current}</option>
+          )}
+        </select>
+      );
+    }
     case 'text':
       return (
         <input
@@ -443,10 +469,12 @@ function ActionRow(props: {
 
   const changeType = async (type: ActionType): Promise<void> => {
     if (isDangerous({ type }) && !isDangerous(action)) {
+      // Each risky action names its own consequence.
+      const kind = type === 'forward' ? 'Forward' : type === 'reply' ? 'Reply' : 'DeleteAction';
       const confirmed = await confirm({
-        title: t(type === 'forward' ? 'confirmForwardTitle' : 'confirmDeleteActionTitle'),
-        body: <p>{t(type === 'forward' ? 'confirmForwardBody' : 'confirmDeleteActionBody')}</p>,
-        confirmLabel: t(type === 'forward' ? 'confirmForwardButton' : 'confirmDeleteActionButton'),
+        title: t(`confirm${kind}Title`),
+        body: <p>{t(`confirm${kind}Body`)}</p>,
+        confirmLabel: t(`confirm${kind}Button`),
         danger: true,
       });
       if (!confirmed) {
@@ -518,7 +546,13 @@ function ActionRow(props: {
       {dangerous && (
         <p class="row__note">
           <Icon name="warning" size={14} />
-          {t(action.type === 'forward' ? 'forwardNote' : 'deleteNote')}
+          {t(
+            action.type === 'forward'
+              ? 'forwardNote'
+              : action.type === 'reply'
+                ? 'replyNote'
+                : 'deleteNote'
+          )}
         </p>
       )}
       {props.issue && (
@@ -589,34 +623,38 @@ export function EditorView(): JSX.Element | null {
   const otherNames = useMemo(
     () =>
       rulesOf(accountId)
-        .filter((other) => other.name !== current?.target?.name)
+        .filter((other) => other.name !== current?.originalName)
         .map((other) => other.name),
-    [accountId, current?.target?.name]
+    [accountId, current?.originalName]
   );
 
   const dirty =
     !!current &&
-    (JSON.stringify(toRule(current.rule)) !==
-      (current.original ? JSON.stringify(current.original) : pristine.current) ||
+    (current.project.trim() !==
+      (current.originalName ? projectOf(accountId, current.originalName) : '') ||
+      JSON.stringify(toRule(current.rule)) !==
+        (current.original ? JSON.stringify(current.original) : pristine.current) ||
       (current.target !== null && lifetime === 'permanent' && current.expiry !== null));
 
+  // The guard reads the current state when it is asked, not when an effect
+  // last ran: right after a save there must be no "discard changes?" prompt.
+  const dirtyNow = useRef(dirty);
+  dirtyNow.current = dirty;
   useEffect(() => {
-    if (!dirty) {
-      navigationGuard.value = null;
-      return;
-    }
     navigationGuard.value = () =>
-      confirm({
-        title: t('confirmDiscardTitle'),
-        body: <p>{t('confirmDiscardBody')}</p>,
-        confirmLabel: t('discardChanges'),
-        cancelLabel: t('keepEditing'),
-        danger: true,
-      });
+      dirtyNow.current
+        ? confirm({
+            title: t('confirmDiscardTitle'),
+            body: <p>{t('confirmDiscardBody')}</p>,
+            confirmLabel: t('discardChanges'),
+            cancelLabel: t('keepEditing'),
+            danger: true,
+          })
+        : Promise.resolve(true);
     return () => {
       navigationGuard.value = null;
     };
-  }, [dirty]);
+  }, []);
 
   if (!current || !rule) {
     return null;
@@ -656,22 +694,25 @@ export function EditorView(): JSX.Element | null {
     (type) =>
       !lockedTypes.includes(type) &&
       type !== 'custom' &&
-      type !== 'reply' &&
+      // Replying needs a template to reply with.
+      (type !== 'reply' || (capabilities?.templates.length ?? 0) > 0) &&
       (isPop || ACTION_META[type].group !== 'pop')
   );
 
   const setTerms = (terms: Term[]): void => updateRule({ terms });
   const setActions = (actions: Action[]): void => updateRule({ actions });
 
-  const addTerm = (term?: Term): void => {
+  const blocksMode = rule.match === 'blocks';
+  /** Adds a condition at `position` (default: the end); `startsBlock` opens a new alternative. */
+  const addTerm = (term?: Term, position = rule.terms.length, startsBlock = false): void => {
     const field: FieldId = operators.from
       ? 'from'
       : ((Object.keys(operators)[0] as FieldId) ?? 'subject');
-    setTerms([
-      ...rule.terms,
-      term ?? retargetTerm({ field, op: 'contains', value: '' }, field, operators),
-    ]);
-    setFocusTerm(rule.terms.length);
+    const added = term ?? retargetTerm({ field, op: 'contains', value: '' }, field, operators);
+    const next = [...rule.terms];
+    next.splice(position, 0, startsBlock ? { ...added, startsBlock: true } : added);
+    setTerms(next);
+    setFocusTerm(position);
   };
 
   const addAction = (): void => {
@@ -749,13 +790,16 @@ export function EditorView(): JSX.Element | null {
         target: current.target,
         rule: { ...rule, name },
         expiry: lifetime === 'until' ? expiryValue : null,
+        project: current.project.trim(),
       });
       const before = current.original;
       update({
         rule: toRule(saved),
         original: toRule(saved),
-        target: { index: saved.index, name: saved.name },
+        target: targetOf(saved),
+        originalName: saved.name,
       });
+      dirtyNow.current = false;
       setShowIssues(false);
       const folders = current.previewFolders.slice(0, 1);
       let message = t(current.target ? 'toastRuleUpdated' : 'toastRuleSaved', { name: saved.name });
@@ -830,7 +874,7 @@ export function EditorView(): JSX.Element | null {
   };
 
   const remove = async (): Promise<void> => {
-    const stored = rulesOf(accountId).find((candidate) => candidate.name === current.target?.name);
+    const stored = rulesOf(accountId).find((candidate) => candidate.name === current.originalName);
     if (!stored) {
       return;
     }
@@ -964,11 +1008,19 @@ export function EditorView(): JSX.Element | null {
                   value={rule.match}
                   onChange={(event) => {
                     const match = event.currentTarget.value as MatchMode;
-                    updateRule({ match });
+                    // Block markers only mean something for alternatives.
+                    updateRule({
+                      match,
+                      terms:
+                        match === 'blocks'
+                          ? rule.terms
+                          : rule.terms.map(({ startsBlock: _startsBlock, ...term }) => term),
+                    });
                   }}
                 >
                   <option value="all">{t('matchAll')}</option>
                   <option value="any">{t('matchAny')}</option>
+                  <option value="blocks">{t('matchBlocks')}</option>
                   <option value="everything">{t('matchEverything')}</option>
                 </select>
               )}
@@ -979,31 +1031,79 @@ export function EditorView(): JSX.Element | null {
               <Notice tone="warn">{t('matchEverythingNote')}</Notice>
             ) : (
               <>
-                {rule.terms.map((term, index) => (
-                  <TermRow
-                    key={index}
-                    term={term}
-                    index={index}
-                    accountId={accountId}
-                    operators={operators}
-                    issue={issueFor('term', index)}
-                    autoFocus={focusTerm === index}
-                    onChange={(next) =>
-                      setTerms(rule.terms.map((old, i) => (i === index ? next : old)))
-                    }
-                    onRemove={() => setTerms(rule.terms.filter((_, i) => i !== index))}
-                    onEnter={() => {
-                      if (isTermComplete(term)) {
-                        addTerm();
-                      }
-                    }}
-                  />
-                ))}
+                {rule.terms.map((term, index) => {
+                  const opensBlock = blocksMode && (index === 0 || !!term.startsBlock);
+                  const blockNumber = rule.terms
+                    .slice(0, index + 1)
+                    .filter((other, i) => i === 0 || other.startsBlock).length;
+                  return (
+                    <div key={index} class={blocksMode ? 'alt-term' : undefined}>
+                      {opensBlock && (
+                        <p class={`alt-head${index > 0 ? ' alt-head--or' : ''}`}>
+                          {index > 0 && <span class="alt-or">{t('altOr')}</span>}
+                          <span>{t('altTitle', { number: blockNumber })}</span>
+                          <span class="muted">{t('altAllOf')}</span>
+                        </p>
+                      )}
+                      <TermRow
+                        term={term}
+                        index={index}
+                        accountId={accountId}
+                        operators={operators}
+                        issue={issueFor('term', index)}
+                        autoFocus={focusTerm === index}
+                        onChange={(next) =>
+                          setTerms(rule.terms.map((old, i) => (i === index ? next : old)))
+                        }
+                        onRemove={() => {
+                          // Removing the first condition of an alternative hands its place to the next one.
+                          const next = rule.terms[index + 1];
+                          setTerms(
+                            rule.terms
+                              .map((old, i) =>
+                                i === index + 1 && term.startsBlock && next && !next.startsBlock
+                                  ? { ...old, startsBlock: true }
+                                  : old
+                              )
+                              .filter((_, i) => i !== index)
+                          );
+                        }}
+                        onEnter={() => {
+                          if (isTermComplete(term)) {
+                            addTerm(undefined, index + 1);
+                          }
+                        }}
+                      />
+                      {blocksMode &&
+                        (index === rule.terms.length - 1 || rule.terms[index + 1]?.startsBlock) && (
+                          <button
+                            type="button"
+                            class="btn btn--ghost btn--small alt-add"
+                            onClick={() => addTerm(undefined, index + 1)}
+                          >
+                            <Icon name="plus" />
+                            {t('altAddCondition')}
+                          </button>
+                        )}
+                    </div>
+                  );
+                })}
                 <div class="group__add">
-                  <button type="button" class="btn btn--ghost" onClick={() => addTerm()}>
-                    <Icon name="plus" />
-                    {t('addCondition')}
-                  </button>
+                  {blocksMode ? (
+                    <button
+                      type="button"
+                      class="btn"
+                      onClick={() => addTerm(undefined, rule.terms.length, true)}
+                    >
+                      <Icon name="plus" />
+                      {t('altAdd')}
+                    </button>
+                  ) : (
+                    <button type="button" class="btn btn--ghost" onClick={() => addTerm()}>
+                      <Icon name="plus" />
+                      {t('addCondition')}
+                    </button>
+                  )}
                   {quick.map((chip) => (
                     <button
                       key={chip.key}
@@ -1024,6 +1124,7 @@ export function EditorView(): JSX.Element | null {
                     </button>
                   ))}
                 </div>
+                {blocksMode && <p class="hint">{t('altHelp')}</p>}
                 {rule.terms.some((term) => term.field === 'header') && (
                   <p class="hint">{t('headerHelp')}</p>
                 )}
@@ -1147,6 +1248,32 @@ export function EditorView(): JSX.Element | null {
               {t('triggerAfterSend')}
             </label>
             <p class="hint">{t('triggerHelp')}</p>
+          </details>
+
+          <details class="group group--fold" open={current.project !== ''}>
+            <summary>
+              <h2>{t('projectLabel')}</h2>
+              <span class="muted">{current.project || t('projectPlaceholder')}</span>
+            </summary>
+            <div class="project-field">
+              <label for="rule-project">{t('projectLabel')}</label>
+              <input
+                id="rule-project"
+                class="field"
+                type="text"
+                list="project-names"
+                maxLength={60}
+                value={current.project}
+                placeholder={t('projectPlaceholder')}
+                onInput={(event) => update({ project: event.currentTarget.value })}
+              />
+              <datalist id="project-names">
+                {projectNames(projects.value, accountId).map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            </div>
+            <p class="hint">{t('projectHelp')}</p>
           </details>
 
           <details class="group group--fold" open={lifetime !== 'permanent'}>

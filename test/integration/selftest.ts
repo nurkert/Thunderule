@@ -368,6 +368,23 @@ async function run(): Promise<void> {
   });
   equal('preview: match everything', preview.matched, 6);
 
+  // Alternatives are never written as mixed "and"/"or" into one filter:
+  // Thunderbird's search and filter engine disagree on such chains.
+  await rejects('blocks: one filter with mixed connectives is refused', 'INVALID_TERM', () =>
+    api.saveRule(accountId, {
+      rule: {
+        ...emptyRule(),
+        name: 'Blöcke',
+        match: 'blocks',
+        terms: [
+          { field: 'from', op: 'contains', value: 'news@example.org' },
+          { field: 'from', op: 'contains', value: 'jira@', startsBlock: true },
+        ],
+        actions: [{ type: 'markRead' }],
+      },
+    })
+  );
+
   // Thunderule proposes "ends with @domain" for sender domains, which must
   // not match look-alike domains such as example.org.evil.test.
   for (const [op, value, expected] of [
@@ -489,6 +506,47 @@ async function run(): Promise<void> {
   );
   equal('run once: unsaved rule applied', starred.length, 3);
   equal('run once: nothing was saved', (await api.listRules(accountId)).rules.length, 4);
+
+  // Undo beyond moves: the dry run reports each match's state, and that state can be put back.
+  const withState = await api.preview({
+    channel: 'a',
+    accountId,
+    rule: anyOf,
+    folders: [inboxRef],
+    limit: 0,
+    collectIds: true,
+  });
+  check(
+    'preview: ids carry the state a run may change',
+    withState.ids?.length === 3 &&
+      withState.ids.every(
+        (id) =>
+          id.flagged === true &&
+          typeof id.read === 'boolean' &&
+          Array.isArray(id.tags) &&
+          typeof id.priority === 'number'
+      ),
+    withState.ids
+  );
+  const flaggedIds = starred.map((message) => message.headerMessageId);
+  const restoredState = await api.restoreMessages({
+    folder: inboxRef,
+    unflag: flaggedIds,
+    markRead: [flaggedIds[0]!],
+    removeTags: { $label1: flaggedIds },
+    priorities: { '4': [flaggedIds[1]!] },
+  });
+  check('restore state: messages were found', restoredState.restored >= 4, restoredState);
+  const afterRestore = (await messenger.messages.list(inbox.id)).messages;
+  equal(
+    'restore state: stars are gone again',
+    afterRestore.filter((message) => message.flagged).length,
+    0
+  );
+  check(
+    'restore state: read flag was set back',
+    afterRestore.find((message) => message.headerMessageId === flaggedIds[0])?.read === true
+  );
 
   // --- delete, backups, restore ------------------------------------------
   list = await api.listRules(accountId);

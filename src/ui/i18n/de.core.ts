@@ -51,6 +51,9 @@ export const deCore = {
   searchFolders: 'Ordner suchen',
   noFolderFound: 'Kein Ordner gefunden.',
   createFolder: 'Ordner „{name}“ anlegen',
+  createSubfolder: 'Unterordner „{name}“ in „{parent}“ anlegen',
+  createFolderHint:
+    'Tippe einen neuen Namen, um einen Ordner anzulegen. Mit / entstehen Unterordner, zum Beispiel Kunden/Neu.',
   folderMissingShort: 'fehlt',
   targetFolder: 'Zielordner',
 
@@ -58,6 +61,15 @@ export const deCore = {
   rulesSubtitle:
     'Jede Regel ist ein normaler Thunderbird-Filter. Du findest sie auch unter Extras, Filter.',
   newRule: 'Neue Regel',
+  templatesButton: 'Vorlagen',
+  templatesLabel: 'Regel aus einer Vorlage beginnen',
+  tpl_newsletters: 'Newsletter einsortieren',
+  tpl_invoices: 'Rechnungen markieren und ablegen',
+  tpl_parcels: 'Paketbenachrichtigungen einsortieren',
+  tpl_invitations: 'Termineinladungen markieren',
+  tpl_onlyCc: 'Mails, in denen ich nur in CC stehe',
+  tpl_notifications: 'Tool-Benachrichtigungen einsortieren',
+  tpl_oldMail: 'Alte gelesene Mails archivieren',
   searchRules: 'Regeln durchsuchen',
   filterRules: 'Regeln eingrenzen',
   filterActive: 'Aktiv',
@@ -147,6 +159,35 @@ export const deCore = {
   toastUndoDone_other: '{count} Mails zurückverschoben',
   toastRuleStillActive: 'Die Regel „{name}“ bleibt aktiv und sortiert neue Mails weiter ein.',
   toastMatchesChanged: 'Treffer in „{folder}“: vorher {before}, jetzt {after}.',
+  toastUndoRestored_one: 'Markierungen von {count} Mail zurückgesetzt',
+  toastUndoRestored_other: 'Markierungen von {count} Mails zurückgesetzt',
+  toastHistoryReverted: 'Regel „{name}“ auf den früheren Stand gesetzt',
+  histTitle: 'Änderungen an Regeln',
+  histIntro:
+    'Was du in Thunderule angelegt, geändert oder gelöscht hast, mit dem Stand davor. Gespeichert werden die letzten 100 Änderungen, nur auf diesem Rechner.',
+  histEmptyTitle: 'Noch keine Änderung',
+  histEmptyBody: 'Sobald du eine Regel speicherst oder löschst, steht es hier.',
+  histKind_created: 'angelegt',
+  histKind_changed: 'geändert',
+  histKind_deleted: 'gelöscht',
+  histBefore: 'Vorher',
+  histAfter: 'Jetzt',
+  histRevert: 'Zurücksetzen',
+  histRestore: 'Wiederherstellen',
+  histReverted: 'zurückgenommen',
+  projectLabel: 'Projekt',
+  projectPlaceholder: 'kein Projekt',
+  projectHelp:
+    'Fasse Regeln zusammen, die zu einem Vorhaben gehören. In der Regelliste kannst du ein Projekt filtern und alle seine Regeln auf einmal abschalten.',
+  projectAll: 'Alle Projekte',
+  projectFilter: 'Nach Projekt eingrenzen',
+  projectEnd: 'Projekt beenden',
+  projectResume: 'Projekt wieder aktivieren',
+  confirmProjectEndTitle: 'Projekt „{project}“ beenden?',
+  confirmProjectEndBody_one:
+    '{count} Regel wird deaktiviert. Sie bleibt erhalten und lässt sich wieder einschalten.',
+  confirmProjectEndBody_other:
+    '{count} Regeln werden deaktiviert. Sie bleiben erhalten und lassen sich wieder einschalten.',
   toastUndoPartial: '{moved} Mails zurückverschoben, {missing} nicht mehr im Zielordner gefunden',
 
   // Run dialog
@@ -178,9 +219,9 @@ export const deCore = {
     'Je nach Kontoeinstellung landen gelöschte Mails im Papierkorb oder sind sofort endgültig weg.',
   runOnceNote: 'Die Regel wird nur jetzt angewendet und nicht gespeichert.',
   runUndoHint:
-    'Das Verschieben kannst du danach rückgängig machen. Markierungen, Schlagwörter und Prioritäten bleiben, wie die Regel sie gesetzt hat.',
+    'Das kannst du danach rückgängig machen: Verschobene Mails kommen zurück, und gelesen, Stern, Schlagwort und Priorität werden zurückgesetzt.',
   runNoUndoHint:
-    'Diese Regel verschiebt nichts. Was sie markiert oder ändert, lässt sich danach nicht mit einem Klick zurücknehmen.',
+    'Gelesen, Stern, Schlagwort und Priorität kannst du danach zurücksetzen. Kopien, Weiterleitungen und Junk-Einstufungen bleiben.',
   runUndoLimit:
     'Bei mehr als {count} Mails lässt sich nur das Verschieben der ersten {count} rückgängig machen.',
 
@@ -233,6 +274,17 @@ export const deCore = {
   matchMode: 'Verknüpfung der Bedingungen',
   matchAll: 'alle Bedingungen zutreffen',
   matchAny: 'mindestens eine Bedingung zutrifft',
+  matchBlocks: 'eine von mehreren Alternativen zutrifft',
+  altTitle: 'Alternative {number}',
+  altAllOf: 'alle diese Bedingungen',
+  altOr: 'oder',
+  altAdd: 'Alternative',
+  altAddCondition: 'Bedingung in dieser Alternative',
+  altHelp:
+    'Jede Alternative ist ein Block aus Bedingungen, die alle zutreffen müssen. Die Regel greift, sobald eine Alternative passt. Thunderule speichert dafür pro Alternative einen normalen Thunderbird-Filter mit denselben Aktionen und zeigt sie hier als eine Regel.',
+  badgeAlternatives_one: '{count} Alternative',
+  badgeAlternatives_other: '{count} Alternativen',
+  badgeAlternativesTitle: 'In Thunderbird als {count} Filter gespeichert, einer pro Alternative',
   matchEverything: 'bei jeder Nachricht',
   matchEverythingNote: 'Diese Regel trifft jede Mail. Prüfe die Vorschau genau.',
   addCondition: 'Bedingung',
@@ -249,6 +301,13 @@ export const deCore = {
   headerName: 'Name des Headers',
   forwardAddress: 'Adresse zum Weiterleiten',
   chooseTag: 'Schlagwort wählen',
+  chooseTemplate: 'Vorlage wählen',
+  confirmReplyTitle: 'Aktion „Mit Vorlage antworten“ hinzufügen?',
+  confirmReplyBody:
+    'Die Regel schickt dann an jeden Absender, dessen Mail sie trifft, automatisch eine Antwort. Prüfe die Vorschau, bevor du speicherst.',
+  confirmReplyButton: 'Antworten hinzufügen',
+  replyNote:
+    'Thunderbird antwortet automatisch mit dieser Vorlage. Gesendete Antworten lassen sich nicht zurückholen.',
   chooseAddressBook: 'Adressbuch wählen',
   unitKb: 'KB',
   unitDays: 'Tage',
@@ -331,6 +390,8 @@ export const deCore = {
   issue_invalidAddress: 'Das ist keine gültige E-Mail-Adresse.',
   issue_moveAndDelete:
     'Die Regel verschiebt und löscht. Thunderbird führt nur eine der beiden Aktionen aus. Entferne eine davon.',
+  issue_alternativesSendTwice:
+    'Passt eine Mail auf zwei Alternativen, wird sie zweimal weitergeleitet oder beantwortet. Füge „Keine weiteren Regeln anwenden“ hinzu, um das zu verhindern.',
   issue_duplicateName: 'In diesem Konto gibt es schon eine Regel mit diesem Namen.',
   lock_unparseable:
     'Diese Regel lässt sich nicht vollständig lesen. Thunderule zeigt sie an, ändert aber nichts an ihr.',

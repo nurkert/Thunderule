@@ -51,6 +51,9 @@ export const deSettings = {
     'Die Datei wurde mit einer neueren Version von Thunderule erstellt. Aktualisiere das Add-on und versuche es noch einmal.',
   setImportErr_invalidRule:
     'Die Datei enthält eine ungültige Regel. Exportiere sie neu aus Thunderule.',
+  setImportErr_noAccountMatch:
+    'Die Datei enthält Regeln mehrerer Konten, aber keine für dieses Konto. Importiere sie in das Konto mit demselben Namen.',
+  setExportAll: 'Alle Konten exportieren',
   setImportErr_other: 'Die Datei konnte nicht gelesen werden: {detail}',
   setImportSummary_one: '{file}: {count} Regel gefunden. Es ist noch nichts importiert.',
   setImportSummary_other: '{file}: {count} Regeln gefunden. Es ist noch nichts importiert.',

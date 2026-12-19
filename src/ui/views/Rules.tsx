@@ -8,7 +8,10 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { daysLeft, toIsoDate } from '../../shared/expiry';
 import { segmentsToText } from '../../shared/describe';
 import type { StoredRule } from '../../shared/model';
+import { projectNames } from '../../shared/labels';
 import { isProtectedAuthor, isProtectionRule } from '../../shared/protection';
+import { TEMPLATE_IDS, buildTemplate, templateAvailable } from '../../shared/templates';
+import type { TemplateId } from '../../shared/templates';
 import { newRule } from '../App';
 import { Icon } from '../components/Icon';
 import { requestRun } from '../components/RunDialog';
@@ -33,10 +36,11 @@ import {
   moveRule,
   reportError,
   setLogging,
+  setProjectEnabled,
   setRulesEnabled,
   updateSettings,
 } from '../state/actions';
-import { navigate, openEditorForRule } from '../state/navigation';
+import { navigate, openEditorForDraft, openEditorForRule } from '../state/navigation';
 import {
   ALL_ACCOUNTS,
   currentAccountId,
@@ -44,6 +48,9 @@ import {
   filterAccounts,
   hitStats,
   hitsOf,
+  primaryAccount,
+  projectOf,
+  projects,
   protectionEntriesOf,
   rulesByAccount,
   settings,
@@ -190,6 +197,7 @@ function RuleRow(props: RowProps): JSX.Element {
     );
   }
 
+  const project = projectOf(rule.accountId, rule.name);
   const state = broken ? 'broken' : rule.enabled ? 'on' : 'off';
   // One tab stop per list: the controls of a row are reachable once the row has focus.
   const inner = props.focused ? 0 : -1;
@@ -275,7 +283,13 @@ function RuleRow(props: RowProps): JSX.Element {
             {t('badgeProtection')}
           </Badge>
         )}
+        {project && <Badge tone="info">{project}</Badge>}
         {expiryBadge}
+        {(rule.parts?.length ?? 1) > 1 && (
+          <Badge tone="outline" title={t('badgeAlternativesTitle', { count: rule.parts!.length })}>
+            {plural('badgeAlternatives', rule.parts!.length)}
+          </Badge>
+        )}
         {rule.lock && (
           <Badge tone="outline" title={t(`lock_${rule.lock}` as MessageKey)}>
             {t('badgeLocked')}
@@ -345,6 +359,7 @@ async function removeRules(rules: StoredRule[]): Promise<void> {
 export function RulesView(): JSX.Element {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<Set<FilterId>>(new Set());
+  const [project, setProject] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [anchorKey, setAnchorKey] = useState<string | null>(null);
@@ -363,10 +378,18 @@ export function RulesView(): JSX.Element {
   });
   const all = sections.flatMap((section) => section.rules);
   const needle = query.trim().toLowerCase();
-  const filtering = needle !== '' || filters.size > 0;
+  const filtering = needle !== '' || filters.size > 0 || project !== '';
+  const allProjects = [
+    ...new Set(
+      visibleAccounts.value.flatMap((account) => projectNames(projects.value, account.id))
+    ),
+  ].sort((a, b) => a.localeCompare(b));
 
   const visible = useMemo(() => {
     const matches = (rule: StoredRule): boolean => {
+      if (project && projectOf(rule.accountId, rule.name) !== project) {
+        return false;
+      }
       for (const filter of filters) {
         if (!matchesFilter(rule, filter)) {
           return false;
@@ -379,7 +402,7 @@ export function RulesView(): JSX.Element {
       return haystack.includes(needle);
     };
     return new Set(all.filter(matches).map(keyOf));
-  }, [all, needle, filters, hitStats.value]);
+  }, [all, needle, filters, project, projects.value, hitStats.value]);
 
   const shown = all.filter((rule) => visible.has(keyOf(rule)));
   const byKey = new Map(all.map((rule) => [keyOf(rule), rule]));
@@ -402,6 +425,23 @@ export function RulesView(): JSX.Element {
     visibleAccounts.value.some((account) =>
       isProtectedAuthor(`<${lookup.toLowerCase()}>`, protectionEntriesOf(account.id))
     );
+
+  /** Ending a project turns its rules off; nothing is deleted. */
+  const endProject = async (disable: boolean): Promise<void> => {
+    if (disable) {
+      const confirmed = await confirm({
+        title: t('confirmProjectEndTitle', { project }),
+        body: <p>{plural('confirmProjectEndBody', shown.filter((rule) => rule.enabled).length)}</p>,
+        confirmLabel: t('projectEnd'),
+      });
+      if (!confirmed) {
+        return;
+      }
+    }
+    for (const account of visibleAccounts.value) {
+      await setProjectEnabled(account.id, project, !disable).catch(reportError);
+    }
+  };
 
   const toggleFilter = (id: FilterId): void => {
     const next = new Set(filters);
@@ -592,6 +632,24 @@ export function RulesView(): JSX.Element {
     });
   };
 
+  // Starter rules open as drafts in the editor; nothing is saved until the user says so.
+  const templateAccount = primaryAccount.value;
+  const me = templateAccount?.addresses[0] ?? '';
+  const templateItems: MenuItem[] = TEMPLATE_IDS.filter((id) => templateAvailable(id, { me })).map(
+    (id) => ({
+      label: t(`tpl_${id}`),
+      disabled: !templateAccount,
+      run: () => {
+        if (templateAccount) {
+          const names = Object.fromEntries(
+            TEMPLATE_IDS.map((other) => [other, t(`tpl_${other}`)])
+          ) as Record<TemplateId, string>;
+          void openEditorForDraft(templateAccount.id, buildTemplate(id, { me, names }));
+        }
+      },
+    })
+  );
+
   const firstKey = shown[0] ? keyOf(shown[0]) : null;
   const tabKey = focusKey && visible.has(focusKey) ? focusKey : firstKey;
 
@@ -602,10 +660,17 @@ export function RulesView(): JSX.Element {
           <h1>{t('navRules')}</h1>
           <p class="page__sub">{t('rulesSubtitle')}</p>
         </div>
-        <button type="button" class="btn btn--primary" onClick={newRule}>
-          <Icon name="plus" />
-          {t('newRule')}
-        </button>
+        <div class="page__actions">
+          <MenuButton
+            label={t('templatesLabel')}
+            text={t('templatesButton')}
+            items={templateItems}
+          />
+          <button type="button" class="btn btn--primary" onClick={newRule}>
+            <Icon name="plus" />
+            {t('newRule')}
+          </button>
+        </div>
       </header>
 
       {selectedRules.length > 0 ? (
@@ -656,6 +721,30 @@ export function RulesView(): JSX.Element {
               }}
             />
           </label>
+          {allProjects.length > 0 && (
+            <select
+              class="field"
+              aria-label={t('projectFilter')}
+              value={project}
+              onChange={(event) => setProject(event.currentTarget.value)}
+            >
+              <option value="">{t('projectAll')}</option>
+              {allProjects.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
+          {project && (
+            <button
+              type="button"
+              class="btn"
+              onClick={() => void endProject(shown.some((rule) => rule.enabled))}
+            >
+              {shown.some((rule) => rule.enabled) ? t('projectEnd') : t('projectResume')}
+            </button>
+          )}
           {FILTERS.filter((filter) => filter.id !== 'neverHit' || anyLogging).map((filter) => (
             <button
               key={filter.id}

@@ -499,6 +499,12 @@ function capabilities(accountId: string): Capabilities {
     addressBooks: [{ uri: 'jsaddrbook://abook.sqlite', name: 'Persönliches Adressbuch' }],
     customTerms: [],
     customActions: [],
+    templates: [
+      {
+        uri: 'imap://mock/Vorlagen?messageId=t1@mock.example&subject=Abwesenheit',
+        subject: 'Abwesenheit',
+      },
+    ],
   };
 }
 
@@ -579,7 +585,15 @@ const thunderule: ThunderuleApi = {
       })),
     };
     if (request.collectIds) {
-      result.ids = hits.map((m) => ({ id: m.messageId, folder: m.path, accountId: m.accountId }));
+      result.ids = hits.map((m) => ({
+        id: m.messageId,
+        folder: m.path,
+        accountId: m.accountId,
+        read: m.read,
+        flagged: m.flagged,
+        tags: m.tags,
+        priority: 0,
+      }));
     }
     return result;
   },
@@ -605,6 +619,10 @@ const thunderule: ThunderuleApi = {
             message.read = true;
           } else if (action.type === 'star') {
             message.flagged = true;
+          } else if (action.type === 'markUnread') {
+            message.read = false;
+          } else if (action.type === 'tag' && action.value) {
+            message.tags = [...new Set([...message.tags, String(action.value)])];
           } else if (action.type === 'stop') {
             stop = true;
           }
@@ -615,6 +633,27 @@ const thunderule: ThunderuleApi = {
       }
     }
     return { folders: request.folders.map((f) => folderInfo(f.accountId, f.path)) };
+  },
+  async restoreMessages(request) {
+    const inFolder = (id: string): MockMessage | undefined =>
+      messages.find((m) => m.messageId === id && m.path === request.folder.path);
+    let restored = 0;
+    const apply = (ids: string[] | undefined, change: (message: MockMessage) => void): void => {
+      for (const id of ids ?? []) {
+        const message = inFolder(id);
+        if (message) {
+          change(message);
+          restored++;
+        }
+      }
+    };
+    apply(request.markUnread, (m) => (m.read = false));
+    apply(request.markRead, (m) => (m.read = true));
+    apply(request.unflag, (m) => (m.flagged = false));
+    for (const [tag, ids] of Object.entries(request.removeTags ?? {})) {
+      apply(ids, (m) => (m.tags = m.tags.filter((other) => other !== tag)));
+    }
+    return { restored };
   },
   async undoMove(request) {
     let moved = 0;
@@ -852,10 +891,22 @@ if (params.has('selection')) {
   },
   folders: {
     async create(parentId: string, name: string) {
-      const accountId = parentId.split(':')[0]!;
-      const account = ACCOUNTS.find((a) => a.id === accountId)!;
-      const created = folder(accountId, `/${name}`);
-      account.rootFolder!.subFolders!.push(created);
+      const find = (node: MailFolder): MailFolder | undefined =>
+        node.id === parentId
+          ? node
+          : (node.subFolders ?? []).map(find).find((found) => found !== undefined);
+      const parent = ACCOUNTS.map((account) => account.rootFolder)
+        .filter((root): root is MailFolder => !!root)
+        .map(find)
+        .find((found) => found !== undefined);
+      if (!parent) {
+        throw new Error('FOLDER_MISSING');
+      }
+      const created = folder(
+        parent.accountId,
+        parent.isRoot ? `/${name}` : `${parent.path}/${name}`
+      );
+      (parent.subFolders ??= []).push(created);
       return created;
     },
   },

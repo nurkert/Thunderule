@@ -11,6 +11,7 @@ import { isProtectionRule } from '../../shared/protection';
 import { formatNumber, formatPercent, plural, t } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { errorText } from '../state/actions';
+import { previewRule } from '../state/preview';
 import { accountById, protectionEntriesOf } from '../state/store';
 import { Notice } from './basics';
 import { FolderSelect, MessageRow } from './lists';
@@ -48,15 +49,14 @@ export function usePreview(options: PreviewOptions): PreviewState {
     let stale = false;
     setState({ status: 'loading', previous: last.current });
     const timer = setTimeout(() => {
-      messenger.thunderule
-        .preview({
-          channel,
-          accountId,
-          rule,
-          folders: folders.map(({ accountId: id, path }) => ({ accountId: id, path })),
-          limit,
-          watch: protectionEntriesOf(accountId),
-        })
+      previewRule({
+        channel,
+        accountId,
+        rule,
+        folders: folders.map(({ accountId: id, path }) => ({ accountId: id, path })),
+        limit,
+        watch: protectionEntriesOf(accountId),
+      })
         .then((result) => {
           if (!stale && !result.cancelled) {
             last.current = result;

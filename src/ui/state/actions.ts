@@ -4,14 +4,24 @@
  * report what happened through toasts.
  */
 import { batch } from '@preact/signals';
+import {
+  baseName,
+  mergeParts,
+  rawNames,
+  splitIntoParts,
+  targetsOf,
+} from '../../shared/alternatives';
 import { pruneExpiry, renameExpiry, setExpiry } from '../../shared/expiry';
 import type { Expiry, ExpiryMap } from '../../shared/expiry';
 import { removesFromFolder } from '../../shared/fields';
+import { addHistory, pruneProjects, renameProjectRule, setProject } from '../../shared/labels';
+import type { HistoryEntry, ProjectMap } from '../../shared/labels';
 import { targetOf, toRule } from '../../shared/model';
 import type {
   FolderInfo,
   FolderRef,
   PreviewResult,
+  RestoreRequest,
   Rule,
   RuleList,
   RuleTarget,
@@ -24,17 +34,21 @@ import {
 } from '../../shared/protection';
 import { uniqueName } from '../../shared/validate';
 import { plural, t } from '../i18n';
+import { previewRule, withRawIndex } from './preview';
 import type { MessageKey } from '../i18n';
 import {
   DEFAULT_SETTINGS,
   accountById,
   accounts,
   announcement,
+  canUndoRun,
   currentAccountId,
   expiry,
   fatalError,
+  history,
   hitStats,
   policy,
+  projects,
   protectionEntriesOf,
   protectionRuleOf,
   ready,
@@ -146,6 +160,7 @@ async function loadAccounts(): Promise<AccountInfo[]> {
       id: account.id,
       name: account.name,
       type: account.type,
+      rootFolderId: account.rootFolder?.id ?? `${account.id}://`,
       addresses: account.identities.map((identity) => identity.email.toLowerCase()).filter(Boolean),
       folders,
     };
@@ -156,7 +171,12 @@ export async function refreshFolders(): Promise<void> {
   accounts.value = await loadAccounts();
 }
 
-function applyList(list: RuleList): RuleList {
+/**
+ * Stores a filter list as the rules Thunderule shows: filters that are the
+ * alternatives of one rule appear as a single rule (see mergeParts).
+ */
+function applyList(raw: RuleList): RuleList {
+  const list: RuleList = { ...raw, rules: mergeParts(raw.rules) };
   const current = rulesByAccount.value[list.accountId];
   rulesByAccount.value = {
     ...rulesByAccount.value,
@@ -184,7 +204,8 @@ export async function refreshRules(accountId: string): Promise<void> {
 async function loadAccountRules(accountId: string): Promise<void> {
   try {
     const capabilities = await api.getCapabilities(accountId);
-    const list = capabilities.canHaveFilters ? await api.listRules(accountId) : null;
+    const raw = capabilities.canHaveFilters ? await api.listRules(accountId) : null;
+    const list = raw ? { ...raw, rules: mergeParts(raw.rules) } : null;
     rulesByAccount.value = {
       ...rulesByAccount.value,
       [accountId]: { capabilities, list, error: null },
@@ -201,6 +222,7 @@ export async function refreshAll(): Promise<void> {
   await refreshFolders();
   await Promise.all(accounts.value.map((account) => loadAccountRules(account.id)));
   await saveExpiry(pruneExpiry(expiry.value, existingRuleNames()));
+  await saveProjects(pruneProjects(projects.value, existingRuleNames()));
 }
 
 function existingRuleNames(): Record<string, { name: string }[]> {
@@ -215,7 +237,14 @@ function existingRuleNames(): Record<string, { name: string }[]> {
 
 export async function init(): Promise<void> {
   try {
-    const stored = await messenger.storage.local.get(['settings', 'expiry', 'runs', 'accountId']);
+    const stored = await messenger.storage.local.get([
+      'settings',
+      'expiry',
+      'runs',
+      'accountId',
+      'projects',
+      'history',
+    ]);
     let managed: Record<string, unknown> = {};
     try {
       managed = await messenger.storage.managed.get(null);
@@ -229,6 +258,8 @@ export async function init(): Promise<void> {
       };
       expiry.value = (stored.expiry as ExpiryMap | undefined) ?? {};
       runs.value = (stored.runs as RunRecord[] | undefined) ?? [];
+      projects.value = (stored.projects as ProjectMap | undefined) ?? {};
+      history.value = (stored.history as HistoryEntry[] | undefined) ?? [];
       policy.value = {
         ...(typeof managed.lockDelete === 'boolean' ? { lockDelete: managed.lockDelete } : {}),
         ...(typeof managed.lockForward === 'boolean' ? { lockForward: managed.lockForward } : {}),
@@ -273,6 +304,22 @@ async function saveExpiry(map: ExpiryMap): Promise<void> {
   await messenger.storage.local.set({ expiry: map });
 }
 
+async function saveProjects(map: ProjectMap): Promise<void> {
+  if (JSON.stringify(map) === JSON.stringify(projects.value)) {
+    return;
+  }
+  projects.value = map;
+  await messenger.storage.local.set({ projects: map });
+}
+
+async function saveHistory(list: HistoryEntry[]): Promise<void> {
+  if (list === history.value) {
+    return;
+  }
+  history.value = list;
+  await messenger.storage.local.set({ history: list });
+}
+
 async function saveRuns(list: RunRecord[]): Promise<void> {
   runs.value = list.slice(0, MAX_RUNS);
   await messenger.storage.local.set({ runs: runs.value });
@@ -294,29 +341,93 @@ export interface SaveRequest {
   position?: number;
   /** undefined keeps the stored expiry, null removes it. */
   expiry?: Expiry | null;
+  /** undefined keeps the project, an empty string removes it. */
+  project?: string;
+  /** Do not record this save in the rule history (it is itself a revert). */
+  silent?: boolean;
 }
 
+/** Raw filter position that corresponds to a position in the merged rule list. */
+function rawPosition(accountId: string, mergedPosition: number, rawCount: number): number {
+  const next = rulesOf(accountId)[mergedPosition];
+  return next ? targetOf(next).index : rawCount;
+}
+
+/**
+ * Saves a rule. A rule with alternatives is written as one Thunderbird
+ * filter per alternative; existing filters of the rule are updated in place,
+ * missing ones are added right behind them, surplus ones are removed.
+ */
 export async function saveRule(request: SaveRequest): Promise<StoredRule> {
-  const { accountId, target, rule } = request;
+  const { accountId, rule } = request;
   const name = rule.name.trim();
-  const list = applyList(
-    await api.saveRule(accountId, {
-      target,
-      rule: { ...toRule(rule), name },
-      position: request.position ?? defaultPosition(accountId),
-    })
+  const wanted = splitIntoParts({ ...toRule(rule), name });
+  const previous = request.target
+    ? rulesOf(accountId).find((candidate) => targetOf(candidate).name === request.target!.name)
+    : undefined;
+  const existing = request.target
+    ? (previous ? targetsOf(previous) : [request.target]).map((part) => part.name)
+    : [];
+
+  let list = await api.listRules(accountId);
+  const locate = (partName: string): RuleTarget => {
+    const index = list.rules.findIndex((candidate) => candidate.name === partName);
+    if (index < 0) {
+      throw new Error(`STALE: "${partName}" not found`);
+    }
+    return { index, name: partName };
+  };
+  let insertAt = rawPosition(
+    accountId,
+    request.position ?? defaultPosition(accountId),
+    list.rules.length
   );
+  for (const [i, part] of wanted.entries()) {
+    const oldName = existing[i];
+    if (oldName) {
+      list = await api.saveRule(accountId, { target: locate(oldName), rule: part });
+      insertAt = locate(part.name).index + 1;
+    } else {
+      list = await api.saveRule(accountId, { target: null, rule: part, position: insertAt });
+      insertAt++;
+    }
+  }
+  const surplus = existing.slice(wanted.length);
+  if (surplus.length) {
+    list = await api.deleteRules(accountId, surplus.map(locate));
+  }
+  const merged = applyList(list);
+
   let map = expiry.value;
-  if (target && target.name !== name) {
-    map = renameExpiry(map, accountId, target.name, name);
+  if (previous && previous.name !== name) {
+    map = renameExpiry(map, accountId, previous.name, name);
   }
   if (request.expiry !== undefined) {
     map = setExpiry(map, accountId, name, request.expiry);
   }
   await saveExpiry(map);
-  const saved = list.rules.find((candidate) => candidate.name === name);
+  let labels = projects.value;
+  if (previous && previous.name !== name) {
+    labels = renameProjectRule(labels, accountId, previous.name, name);
+  }
+  if (request.project !== undefined) {
+    labels = setProject(labels, accountId, name, request.project);
+  }
+  await saveProjects(labels);
+  const saved = merged.rules.find((candidate) => candidate.name === name);
   if (!saved) {
     throw new Error('STALE: saved rule not found');
+  }
+  if (!request.silent && !isProtectionRule(saved)) {
+    await saveHistory(
+      addHistory(history.value, {
+        time: Date.now(),
+        accountId,
+        name,
+        before: previous ? toRule(previous) : null,
+        after: toRule(saved),
+      })
+    );
   }
   return saved;
 }
@@ -330,7 +441,7 @@ export async function setRulesEnabled(
   if (!changed.length) {
     return;
   }
-  applyList(await api.setRulesEnabled(accountId, changed.map(targetOf), enabled));
+  applyList(await api.setRulesEnabled(accountId, changed.flatMap(targetsOf), enabled));
   if (changed.length > 1) {
     const names = changed.map((rule) => rule.name);
     toast(plural(enabled ? 'toastEnabled' : 'toastDisabled', changed.length), {
@@ -340,7 +451,7 @@ export async function setRulesEnabled(
           undo: true,
           run: async () => {
             const again = rulesOf(accountId).filter((rule) => names.includes(rule.name));
-            applyList(await api.setRulesEnabled(accountId, again.map(targetOf), !enabled));
+            applyList(await api.setRulesEnabled(accountId, again.flatMap(targetsOf), !enabled));
           },
         },
       ],
@@ -360,7 +471,21 @@ export async function moveRule(
   if (clamped === rule.index) {
     return;
   }
-  applyList(await api.moveRule(accountId, targetOf(rule), clamped));
+  // Reorder the merged list, then bring the raw filters into that order.
+  const order = rulesOf(accountId).filter((other) => other.name !== rule.name);
+  order.splice(clamped, 0, rule);
+  const desired = rawNames(order);
+  let list = await api.listRules(accountId);
+  for (const [position, wantedName] of desired.entries()) {
+    if (list.rules[position]?.name === wantedName) {
+      continue;
+    }
+    const from = list.rules.findIndex((candidate) => candidate.name === wantedName);
+    if (from >= 0) {
+      list = await api.moveRule(accountId, { index: from, name: wantedName }, position);
+    }
+  }
+  applyList(list);
   announce(t('announceMoved', { name: rule.name, position: clamped + 1, total: count }));
 }
 
@@ -375,7 +500,20 @@ export async function deleteRules(accountId: string, rules: StoredRule[]): Promi
   }
   const snapshot = [...rules].sort((a, b) => a.index - b.index);
   const expiries = snapshot.map((rule) => expiry.value[accountId]?.[rule.name] ?? null);
-  applyList(await api.deleteRules(accountId, snapshot.map(targetOf)));
+  applyList(await api.deleteRules(accountId, snapshot.flatMap(targetsOf)));
+  let log = history.value;
+  for (const rule of snapshot) {
+    if (!rule.lock) {
+      log = addHistory(log, {
+        time: Date.now(),
+        accountId,
+        name: rule.name,
+        before: toRule(rule),
+        after: null,
+      });
+    }
+  }
+  await saveHistory(log);
   const restorable = snapshot.filter((rule) => !rule.lock);
   toast(
     snapshot.length === 1
@@ -408,6 +546,45 @@ export async function deleteRules(accountId: string, rules: StoredRule[]): Promi
         : [],
     }
   );
+}
+
+/**
+ * Takes a recorded change back: a changed rule gets its previous content, a
+ * deleted rule is created again. The revert is not recorded as a new change.
+ */
+export async function revertHistory(entryId: string): Promise<void> {
+  const entry = history.value.find((candidate) => candidate.id === entryId);
+  if (!entry?.before || entry.reverted) {
+    return;
+  }
+  const current = rulesOf(entry.accountId).find((rule) => rule.name === entry.name);
+  if (entry.kind === 'changed' && !current) {
+    throw new Error('STALE: rule not found');
+  }
+  await saveRule({
+    accountId: entry.accountId,
+    target: entry.kind === 'changed' && current ? targetOf(current) : null,
+    rule: entry.before,
+    silent: true,
+  });
+  await saveHistory(
+    history.value.map((candidate) =>
+      candidate.id === entryId ? { ...candidate, reverted: true } : candidate
+    )
+  );
+  toast(t('toastHistoryReverted', { name: entry.before.name }), { tone: 'ok' });
+}
+
+/** Switches every rule of a project on or off, e.g. when the project ends. */
+export async function setProjectEnabled(
+  accountId: string,
+  project: string,
+  enabled: boolean
+): Promise<void> {
+  const members = rulesOf(accountId).filter(
+    (rule) => projects.value[accountId]?.[rule.name] === project
+  );
+  await setRulesEnabled(accountId, members, enabled);
 }
 
 export async function duplicateRule(accountId: string, rule: StoredRule): Promise<StoredRule> {
@@ -446,7 +623,7 @@ export async function saveProtection(accountId: string, entries: string[]): Prom
   await saveRule({ accountId, target: existing ? targetOf(existing) : null, rule, position: 0 });
   const stored = protectionRuleOf(accountId);
   if (stored && stored.index !== 0) {
-    applyList(await api.moveRule(accountId, targetOf(stored), 0));
+    await moveRule(accountId, stored, 0);
   }
 }
 
@@ -462,21 +639,48 @@ export async function protectSender(accountId: string, entry: string): Promise<v
   });
 }
 
+/**
+ * Creates a folder, including missing parents: "Kunden/Nordhafen/2026" under
+ * the account root, or a subfolder path below `parent`. Folders that already
+ * exist along the way are reused.
+ */
 export async function createFolder(
-  parent: FlatFolder | AccountInfo,
-  name: string
+  accountId: string,
+  path: string,
+  parent?: FlatFolder
 ): Promise<FlatFolder> {
-  const parentId = 'path' in parent ? parent.id : `${parent.id}://`;
-  const created = await messenger.folders.create(parentId, name);
+  const account = accountById(accountId);
+  const segments = path
+    .split('/')
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+  if (!account || !segments.length) {
+    throw new Error('FOLDER_MISSING');
+  }
+  let parentId = parent?.id ?? account.rootFolderId;
+  let parentPath = parent?.path ?? '';
+  let last: FlatFolder | undefined = parent;
+  for (const segment of segments) {
+    const wanted = `${parentPath}/${segment}`.toLowerCase();
+    const existing = account.folders.find((folder) => folder.path.toLowerCase() === wanted);
+    if (existing) {
+      last = existing;
+    } else {
+      const created = await messenger.folders.create(parentId, segment);
+      last = {
+        id: created.id,
+        accountId: created.accountId,
+        path: created.path,
+        name: created.name,
+        depth: 0,
+        specialUse: created.specialUse ?? [],
+      };
+    }
+    parentId = last.id;
+    parentPath = last.path;
+  }
   await refreshFolders();
-  return {
-    id: created.id,
-    accountId: created.accountId,
-    path: created.path,
-    name: created.name,
-    depth: 0,
-    specialUse: created.specialUse ?? [],
-  };
+  return last!;
 }
 
 // ---------------------------------------------------------------------------
@@ -511,7 +715,7 @@ export async function planRun(
   const previews: PreviewResult[] = [];
   for (const [i, rule] of rules.entries()) {
     previews.push(
-      await api.preview({
+      await previewRule({
         channel: `run-${i}`,
         accountId,
         rule,
@@ -538,6 +742,67 @@ export async function planRun(
  * Runs the planned rules. `quiet` leaves the result to the caller, for views
  * that show it in place.
  */
+/**
+ * Works out, from the state the dry run saw, what a run will change besides
+ * moving mail: which messages were unread before "mark as read", unstarred
+ * before "add a star", and so on. That is what undo puts back.
+ */
+function collectChanges(rules: RunnableRule[], previews: PreviewResult[]): RestoreRequest[] {
+  const byFolder = new Map<string, RestoreRequest>();
+  const seen = new Set<string>();
+  const push = (list: string[] | undefined, id: string): string[] => {
+    const next = list ?? [];
+    if (next.length < UNDO_LIMIT) {
+      next.push(id);
+    }
+    return next;
+  };
+  rules.forEach((rule, i) => {
+    const types = new Set(rule.actions.map((action) => action.type));
+    const deletes = types.has('delete');
+    const tags = rule.actions
+      .filter((action) => action.type === 'tag' && action.value)
+      .map((action) => String(action.value));
+    for (const hit of previews[i]?.ids ?? []) {
+      const key = `${hit.accountId}\n${hit.folder}\n${hit.id}`;
+      // Only the first rule that matches a message is taken into account; deleted mail is not restored.
+      if (seen.has(key) || deletes) {
+        seen.add(key);
+        continue;
+      }
+      seen.add(key);
+      const folderKey = `${hit.accountId}\n${hit.folder}`;
+      let entry = byFolder.get(folderKey);
+      if (!entry) {
+        entry = { folder: { accountId: hit.accountId, path: hit.folder } };
+        byFolder.set(folderKey, entry);
+      }
+      if (types.has('markRead') && !hit.read) {
+        entry.markUnread = push(entry.markUnread, hit.id);
+      }
+      if (types.has('markUnread') && hit.read) {
+        entry.markRead = push(entry.markRead, hit.id);
+      }
+      if (types.has('star') && !hit.flagged) {
+        entry.unflag = push(entry.unflag, hit.id);
+      }
+      for (const tag of tags) {
+        if (!hit.tags.includes(tag)) {
+          (entry.removeTags ??= {})[tag] = push(entry.removeTags[tag], hit.id);
+        }
+      }
+      if (types.has('priority')) {
+        const previous = String(hit.priority);
+        (entry.priorities ??= {})[previous] = push(entry.priorities[previous], hit.id);
+      }
+    }
+  });
+  return [...byFolder.values()].filter(
+    (entry) =>
+      entry.markUnread || entry.markRead || entry.unflag || entry.removeTags || entry.priorities
+  );
+}
+
 export async function executeRun(
   plan: RunPlan,
   options: { quiet?: boolean } = {}
@@ -549,7 +814,9 @@ export async function executeRun(
     protection && protection.enabled && rules.some((rule) => removesFromFolder(rule.actions))
       ? [protection, ...rules.filter((rule) => !isProtectionRule(rule))]
       : rules;
-  const result = await api.runRules({ accountId, rules: guarded, folders: plan.folders });
+  // Thunderbird runs plain filters: a rule with alternatives goes in as its parts.
+  const native = guarded.flatMap((rule) => splitIntoParts(withRawIndex(rule)));
+  const result = await api.runRules({ accountId, rules: native, folders: plan.folders });
 
   const claimed = new Set<string>();
   const moves: RunRecord['moves'] = [];
@@ -585,6 +852,7 @@ export async function executeRun(
     }
   });
 
+  const changes = collectChanges(rules, plan.previews);
   const record: RunRecord = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     time: Date.now(),
@@ -594,6 +862,7 @@ export async function executeRun(
     folders: result.folders,
     matched: plan.matched - plan.watched,
     moves,
+    changes,
     undone: false,
   };
   await saveRuns([record, ...runs.value]);
@@ -603,7 +872,7 @@ export async function executeRun(
     toast(plural('toastRunDone', record.matched), {
       tone: 'ok',
       timeout: 15_000,
-      actions: moves.length
+      actions: canUndoRun(record)
         ? [{ label: t('undo'), undo: true, run: () => undoRun(record.id, plan.newRuleName) }]
         : [],
     });
@@ -618,7 +887,7 @@ export async function executeRun(
  */
 export async function undoRun(runId: string, newRuleName?: string): Promise<void> {
   const record = runs.value.find((run) => run.id === runId);
-  if (!record || record.undone || !record.moves.length) {
+  if (!record || !canUndoRun(record)) {
     return;
   }
   let moved = 0;
@@ -628,10 +897,20 @@ export async function undoRun(runId: string, newRuleName?: string): Promise<void
     moved += result.moved;
     missing += result.missing;
   }
+  // Once the mail is back where it came from, put its marks back as well.
+  let restored = 0;
+  for (const change of record.changes ?? []) {
+    restored += (await api.restoreMessages(change)).restored;
+  }
   await saveRuns(runs.value.map((run) => (run.id === runId ? { ...run, undone: true } : run)));
-  toast(missing ? t('toastUndoPartial', { moved, missing }) : plural('toastUndoDone', moved), {
-    tone: missing ? 'warn' : 'ok',
-  });
+  toast(
+    missing
+      ? t('toastUndoPartial', { moved, missing })
+      : moved
+        ? plural('toastUndoDone', moved)
+        : plural('toastUndoRestored', restored),
+    { tone: missing ? 'warn' : 'ok' }
+  );
   const rule = newRuleName
     ? rulesOf(record.accountId).find((candidate) => candidate.name === newRuleName)
     : undefined;
@@ -664,12 +943,14 @@ export async function loadHitStats(accountId: string): Promise<void> {
     const seen = new Set<string>();
     for (const item of log.entries) {
       // One message can produce several log lines, one per action.
-      const key = `${item.rule}\n${item.author}\n${item.subject}\n${item.messageDate}`;
+      // Alternatives are logged under their own filter names; count them for the rule.
+      const ruleName = baseName(item.rule);
+      const key = `${ruleName}\n${item.author}\n${item.subject}\n${item.messageDate}`;
       if (seen.has(key)) {
         continue;
       }
       seen.add(key);
-      const stat = (stats[item.rule] ??= { count: 0, last: null });
+      const stat = (stats[ruleName] ??= { count: 0, last: null });
       stat.count++;
       if (item.time != null && (stat.last == null || item.time > stat.last)) {
         stat.last = item.time;

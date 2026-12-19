@@ -253,9 +253,9 @@ describe('actions', () => {
     }
   });
 
-  it('flags delete, forward and POP delete as dangerous, nothing else', () => {
+  it('flags delete, forward, reply and POP delete as dangerous, nothing else', () => {
     const dangerous = ACTION_TYPES.filter((type) => isDangerous({ type }));
-    expect([...dangerous].sort()).toEqual(['delete', 'deleteFromPop', 'forward']);
+    expect([...dangerous].sort()).toEqual(['delete', 'deleteFromPop', 'forward', 'reply']);
   });
 
   it('knows which actions take mail out of its folder', () => {
@@ -367,7 +367,9 @@ describe('defaultAction', () => {
     for (const type of ACTION_TYPES) {
       const action: Action = defaultAction(type);
       expect(action.type).toBe(type);
-      const needsInput = ['folder', 'tag', 'address', 'text'].includes(ACTION_META[type].param);
+      const needsInput = ['folder', 'tag', 'address', 'template', 'text'].includes(
+        ACTION_META[type].param
+      );
       expect(isActionComplete(action), type).toBe(!needsInput);
     }
   });

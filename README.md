@@ -38,6 +38,17 @@ light or dark colour scheme.
   tags that fill it. Open a group, check the newest messages, choose a folder
   and sort them, optionally keeping the rule for future mail. Each step can
   be undone.
+- **Alternatives.** "(A and B) or (C and D), then …" is built by clicking
+  blocks together, no syntax to learn. Thunderbird cannot express this in one
+  filter (and evaluates mixed and/or chains inconsistently), so Thunderule
+  stores one ordinary filter per alternative, named `Rule [1/2]`,
+  `Rule [2/2]`, and shows them as a single rule again.
+- **Templates and folders.** Starter rules for newsletters, invoices, parcel
+  notifications, invitations, "only in CC" and more open as drafts in the
+  editor. The folder picker creates folders on the spot, including nested
+  ones: type `Customers/New/2026`.
+- **Projects.** Give rules a project name, filter the list by project and
+  switch a whole project off when it ends.
 - **Temporary rules.** Run a rule once without saving it, or give it a last
   day. After that day Thunderule disables the rule (or deletes the rule, if
   you prefer). It never deletes mail when a rule expires.
@@ -45,9 +56,12 @@ light or dark colour scheme.
   sort away. It is stored as an ordinary filter at the top of the list ("if
   the sender is one of these, stop applying further rules"), so it also
   works without the add-on.
-- **Log.** Reads Thunderbird's own filter log: which rule did what to which
-  message, hit counts per rule for the last 30 days, and rules that never
-  matched. Manual runs can be undone from here.
+- **Log and history.** Reads Thunderbird's own filter log: which rule did
+  what to which message, hit counts per rule for the last 30 days, and rules
+  that never matched. Manual runs can be undone from here: moved messages
+  come back, and read state, star, tags and priority are reset. A history of
+  the last 100 rule changes shows each rule before and after, with one-click
+  revert.
 - **Safety net.** A dry run with the exact number of affected messages
   before every manual run; a copy of the filter file before the first change
   of each session (the newest 20 are kept) with one-click restore; export
@@ -115,9 +129,9 @@ What it does not do:
   GitHub, and only for installs from a GitHub release.
 - **No hidden state in your mail.** Rules live in Thunderbird's
   `msgFilterRules.dat`. Thunderule additionally stores, in the add-on's
-  local storage: its settings, the last day of temporary rules, and the
-  history of manual runs (rule names, folders and the Message-IDs needed to
-  undo a move).
+  local storage: its settings, the last day of temporary rules, the project
+  of a rule, the last 100 rule changes, and the history of manual runs (rule
+  names, folders and the Message-IDs needed to undo them).
 - **No silent changes.** Rules whose conditions Thunderule cannot express
   (grouped conditions, mixed and/or, conditions from other add-ons) are
   shown read-only and written back untouched.
@@ -136,16 +150,23 @@ Please report security issues privately, see [SECURITY.md](SECURITY.md).
   rule runs, including rules that would only add a tag.
 - **Temporary rules expire while Thunderbird runs.** Expiry is checked at
   startup and once an hour.
-- **Undo covers moves.** A manual run that moved messages can be reversed.
-  Changes such as "mark as read" or tags are not reverted, and deleted
-  messages are in the account's trash, not undone by Thunderule.
+- **What undo cannot take back.** Undoing a manual run moves messages back
+  and resets read state, star, tags and priority. Copies, forwards, replies
+  and junk classifications stay, and deleted messages are in the account's
+  trash, not restored by Thunderule. Automatic filtering of incoming mail is
+  done by Thunderbird itself and has no undo.
+- **Alternatives are several filters.** In Thunderbird's own filter dialog
+  you see them as `Rule [1/2]`, `Rule [2/2]`. Rename or reorder them there
+  and Thunderule shows them as separate rules again. A message that fits two
+  alternatives is handled by both, unless the rule moves, deletes or stops.
 - **Hit counts need the filter log.** Thunderbird only records what filters
   do while its filter log is switched on for the account. Thunderule offers
   the switch and shows a dash, not a zero, where the log is off.
 - **Previews of body and custom-header conditions** are only complete for
   messages that are available offline. Thunderule says so when that applies.
-- **Not editable yet:** "reply with template" actions and actions provided
-  by other add-ons are displayed and preserved but cannot be created.
+- **Rules Thunderule does not edit.** Filters with grouped conditions, mixed
+  and/or chains, or conditions and actions from other add-ons are shown and
+  written back untouched; their conditions are read-only.
 
 ## Keyboard
 

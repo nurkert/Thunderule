@@ -1,0 +1,154 @@
+/*
+ * Styles for features added after the first design pass: alternatives in the
+ * editor, starter templates, projects, rule history. Shared controls (.btn,
+ * .field, .chip, .badge, .notice) come from app.css.
+ */
+
+/* ---- Alternatives ("A and B" or "C and D") ----------------------------- */
+
+.alt-term {
+  display: grid;
+  gap: var(--s-2);
+  padding-inline-start: var(--s-3);
+  border-inline-start: 2px solid var(--c-accent-soft);
+}
+
+.alt-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin-inline-start: calc(var(--s-3) * -1 - 2px);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.alt-head .muted {
+  font-weight: 400;
+}
+
+.alt-head--or {
+  margin-block-start: var(--s-3);
+}
+
+.alt-or {
+  padding: 1px var(--s-2);
+  background: var(--c-accent-soft);
+  border-radius: var(--r-pill);
+  color: var(--c-text);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.02em;
+}
+
+.alt-add {
+  justify-self: start;
+}
+
+/* ---- Folder picker: hint about creating folders ------------------------ */
+
+.picker__hint {
+  padding: var(--s-2) var(--s-3);
+  border-block-start: 1px solid var(--c-border);
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+/* ---- View header with several actions ---------------------------------- */
+
+.page__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+/* ---- Rule history ------------------------------------------------------ */
+
+.hist-list {
+  display: grid;
+  padding: 0;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-3);
+  list-style: none;
+}
+
+.hist-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-1) var(--s-3);
+  align-items: center;
+  padding: var(--s-3) var(--s-4);
+  border-block-end: 1px solid var(--c-border);
+}
+
+.hist-row:last-child {
+  border-block-end: 0;
+}
+
+.hist-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+
+.hist-row__before,
+.hist-row__after {
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+}
+
+.hist-row__after:only-of-type,
+.hist-row__after:not(:has(> .muted)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.hist-row__before .sentence {
+  opacity: 0.85;
+}
+
+.hist-row__action {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  font-size: var(--fs-sm);
+}
+
+/* ---- Projects ----------------------------------------------------------- */
+
+.project-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 280px);
+  align-items: center;
+  gap: var(--s-3);
+}
+
+/* ---- Condition rows wrap instead of squeezing the value field ----------- */
+
+.row--term {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.row--term > * {
+  flex: 1 1 124px;
+  min-width: 0;
+}
+
+.row--term > .field--mono,
+.row--term > .field--unit {
+  flex: 2 1 180px;
+}
+
+.row--term > .icon-btn {
+  flex: none;
+}
+
+.row--term > .row__error {
+  flex-basis: 100%;
+}

@@ -19,11 +19,17 @@ First release.
   rule or run it once. Also reachable from the message list's context menu.
 - Cleanup assistant: senders, domains and subject tags that fill a folder,
   each sortable into a folder in one step, with undo.
+- Alternatives: "(A and B) or (C and D)" as clickable blocks, stored as one
+  ordinary filter per alternative and shown as a single rule.
+- Starter templates, projects for grouping rules, and a folder picker that
+  creates folders and nested subfolders.
 - Temporary rules: run once without saving, or expire on a date.
 - Protection list: senders no rule may sort away, stored as an ordinary
   filter at the top of the list.
 - Log view based on Thunderbird's own filter log, with hit counts per rule
-  and undo for manual runs.
+  and undo for manual runs (moves, read state, star, tags, priority).
+- History of rule changes with before/after and revert.
 - Export and import as readable JSON, automatic backups of the filter file
   before the first change of a session, restore from backup.
-- German and English interface, light and dark colour scheme.
+- German and English interface, light and dark colour scheme, styled after
+  current macOS apps.

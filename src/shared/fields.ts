@@ -148,7 +148,8 @@ export function retargetTerm(term: Term, field: FieldId, operators: FieldOperato
   return next;
 }
 
-export type ActionParam = 'folder' | 'tag' | 'priority' | 'junk' | 'address' | 'text' | 'none';
+export type ActionParam =
+  'folder' | 'tag' | 'priority' | 'junk' | 'address' | 'template' | 'text' | 'none';
 export type ActionGroup = 'organize' | 'mark' | 'flow' | 'danger' | 'pop' | 'other';
 
 interface ActionMeta {
@@ -171,7 +172,7 @@ export const ACTION_META: Record<ActionType, ActionMeta> = {
   stop: { param: 'none', group: 'flow' },
   delete: { param: 'none', group: 'danger' },
   forward: { param: 'address', group: 'danger' },
-  reply: { param: 'text', group: 'other' },
+  reply: { param: 'template', group: 'danger' },
   deleteFromPop: { param: 'none', group: 'pop' },
   leaveOnPop: { param: 'none', group: 'pop' },
   fetchBodyFromPop: { param: 'none', group: 'pop' },
@@ -182,7 +183,12 @@ export const ACTION_META: Record<ActionType, ActionMeta> = {
 export const ACTION_GROUPS: ActionGroup[] = ['organize', 'mark', 'flow', 'pop', 'danger'];
 
 /** Actions that can lose mail or send it elsewhere; the UI asks before adding them. */
-export const DANGEROUS_ACTIONS: readonly ActionType[] = ['delete', 'forward', 'deleteFromPop'];
+export const DANGEROUS_ACTIONS: readonly ActionType[] = [
+  'delete',
+  'forward',
+  'reply',
+  'deleteFromPop',
+];
 
 /** Actions that take a message out of the folder it arrived in. */
 export const REMOVING_ACTIONS: readonly ActionType[] = ['move', 'delete'];
@@ -212,6 +218,7 @@ export function isActionComplete(action: Action): boolean {
     case 'priority':
       return (PRIORITIES as readonly unknown[]).includes(action.value);
     case 'tag':
+    case 'template':
     case 'text':
       return typeof action.value === 'string' && action.value !== '';
     case 'junk':

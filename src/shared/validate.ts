@@ -17,6 +17,7 @@ export type IssueCode =
   | 'folderMissing'
   | 'invalidAddress'
   | 'moveAndDelete'
+  | 'alternativesSendTwice'
   | 'duplicateName';
 
 export interface Issue {
@@ -85,6 +86,16 @@ export function validateRule(rule: Rule, options: ValidateOptions = {}): Issue[]
     const types = new Set(rule.actions.map((action) => action.type));
     if (types.has('move') && types.has('delete')) {
       issues.push({ code: 'moveAndDelete', severity: 'warning' });
+    }
+    // Alternatives are separate filters: a message that fits two of them is handled twice.
+    const stopsAfterFirst = types.has('move') || types.has('delete') || types.has('stop');
+    if (
+      rule.match === 'blocks' &&
+      rule.terms.some((term) => term.startsBlock) &&
+      (types.has('forward') || types.has('reply')) &&
+      !stopsAfterFirst
+    ) {
+      issues.push({ code: 'alternativesSendTwice', severity: 'warning' });
     }
   }
 

@@ -151,6 +151,18 @@
         ]
       },
       {
+        "name": "restoreMessages",
+        "type": "function",
+        "async": true,
+        "description": "Restores read state, star, tags and priority of messages to their state before a run.",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "any"
+          }
+        ]
+      },
+      {
         "name": "explainMessage",
         "type": "function",
         "async": true,

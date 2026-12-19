@@ -54,11 +54,23 @@ export const enCore: Record<keyof typeof deCore, string> = {
   searchFolders: 'Search folders',
   noFolderFound: 'No folder found.',
   createFolder: 'Create folder “{name}”',
+  createSubfolder: 'Create subfolder “{name}” in “{parent}”',
+  createFolderHint:
+    'Type a new name to create a folder. Use / for subfolders, for example Customers/New.',
   folderMissingShort: 'missing',
   targetFolder: 'Target folder',
 
   // Rule list
   rulesSubtitle: 'Rules run from top to bottom. Each one is an ordinary Thunderbird filter.',
+  templatesButton: 'Templates',
+  templatesLabel: 'Start a rule from a template',
+  tpl_newsletters: 'Sort newsletters',
+  tpl_invoices: 'Mark and file invoices',
+  tpl_parcels: 'Sort parcel notifications',
+  tpl_invitations: 'Mark meeting invitations',
+  tpl_onlyCc: 'Messages where I am only in CC',
+  tpl_notifications: 'Sort tool notifications',
+  tpl_oldMail: 'Archive old read messages',
   newRule: 'New rule',
   searchRules: 'Search rules',
   filterRules: 'Narrow down rules',
@@ -149,6 +161,34 @@ export const enCore: Record<keyof typeof deCore, string> = {
   toastUndoDone_other: '{count} messages moved back',
   toastRuleStillActive: 'The rule “{name}” stays active and keeps sorting new messages.',
   toastMatchesChanged: 'Matches in “{folder}”: {before} before, {after} now.',
+  toastUndoRestored_one: 'Marks of {count} message restored',
+  toastUndoRestored_other: 'Marks of {count} messages restored',
+  toastHistoryReverted: 'Rule “{name}” set back to its earlier state',
+  histTitle: 'Changes to rules',
+  histIntro:
+    'What you created, changed or deleted in Thunderule, with the state before. The last 100 changes are kept, on this computer only.',
+  histEmptyTitle: 'No changes yet',
+  histEmptyBody: 'As soon as you save or delete a rule, it shows up here.',
+  histKind_created: 'created',
+  histKind_changed: 'changed',
+  histKind_deleted: 'deleted',
+  histBefore: 'Before',
+  histAfter: 'Now',
+  histRevert: 'Revert',
+  histRestore: 'Restore',
+  histReverted: 'reverted',
+  projectLabel: 'Project',
+  projectPlaceholder: 'no project',
+  projectHelp:
+    'Group rules that belong to one undertaking. In the rule list you can filter by project and turn all its rules off at once.',
+  projectAll: 'All projects',
+  projectFilter: 'Narrow down by project',
+  projectEnd: 'End project',
+  projectResume: 'Reactivate project',
+  confirmProjectEndTitle: 'End project “{project}”?',
+  confirmProjectEndBody_one: '{count} rule is turned off. It is kept and can be turned on again.',
+  confirmProjectEndBody_other:
+    '{count} rules are turned off. They are kept and can be turned on again.',
   toastUndoPartial: '{moved} messages moved back, {missing} no longer found in the target folder',
 
   // Run dialog
@@ -180,9 +220,9 @@ export const enCore: Record<keyof typeof deCore, string> = {
     'Depending on the account settings, deleted messages go to the trash or are gone for good right away.',
   runOnceNote: 'The rule is applied only now and is not saved.',
   runUndoHint:
-    'You can undo the move afterwards. Marks, tags and priorities stay as the rule set them.',
+    'You can undo this afterwards: moved messages come back, and read state, star, tag and priority are reset.',
   runNoUndoHint:
-    'This rule moves nothing. What it marks or changes cannot be taken back with one click afterwards.',
+    'You can reset read state, star, tag and priority afterwards. Copies, forwards and junk classifications stay.',
   runUndoLimit:
     'With more than {count} messages, only the move of the first {count} can be undone.',
 
@@ -234,6 +274,17 @@ export const enCore: Record<keyof typeof deCore, string> = {
   matchMode: 'How conditions combine',
   matchAll: 'all conditions match',
   matchAny: 'at least one condition matches',
+  matchBlocks: 'one of several alternatives applies',
+  altTitle: 'Alternative {number}',
+  altAllOf: 'all of these conditions',
+  altOr: 'or',
+  altAdd: 'Alternative',
+  altAddCondition: 'Condition in this alternative',
+  altHelp:
+    'Each alternative is a block of conditions that must all apply. The rule matches as soon as one alternative fits. Thunderule stores one ordinary Thunderbird filter per alternative with the same actions and shows them here as one rule.',
+  badgeAlternatives_one: '{count} alternative',
+  badgeAlternatives_other: '{count} alternatives',
+  badgeAlternativesTitle: 'Stored in Thunderbird as {count} filters, one per alternative',
   matchEverything: 'for every message',
   matchEverythingNote: 'This rule matches every message. Check the preview carefully.',
   addCondition: 'Condition',
@@ -249,6 +300,13 @@ export const enCore: Record<keyof typeof deCore, string> = {
   actionValue: 'Action value',
   headerName: 'Header name',
   forwardAddress: 'Address to forward to',
+  chooseTemplate: 'Choose a template',
+  confirmReplyTitle: 'Add the action “Reply with template”?',
+  confirmReplyBody:
+    'The rule will then automatically send a reply to every sender whose message it matches. Check the preview before you save.',
+  confirmReplyButton: 'Add reply',
+  replyNote:
+    'Thunderbird replies automatically with this template. Sent replies cannot be taken back.',
   chooseTag: 'Choose tag',
   chooseAddressBook: 'Choose address book',
   unitKb: 'KB',
@@ -330,6 +388,8 @@ export const enCore: Record<keyof typeof deCore, string> = {
   issue_invalidAddress: 'This is not a valid email address.',
   issue_moveAndDelete:
     'The rule moves and deletes. Thunderbird carries out only one of the two actions. Remove one of them.',
+  issue_alternativesSendTwice:
+    'A message that fits two alternatives is forwarded or answered twice. Add “Stop applying further rules” to prevent that.',
   issue_duplicateName: 'This account already has a rule with this name.',
   lock_unparseable:
     'This rule cannot be read completely. Thunderule shows it but does not change it.',

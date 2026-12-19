@@ -28,7 +28,7 @@
   gap: var(--s-3);
   min-width: 0;
   padding-top: var(--s-3);
-  border-top: 1px solid var(--c-border);
+  border-top: 0.5px solid var(--c-sep);
 }
 
 .set-account__name,
@@ -92,9 +92,8 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-2);
-  background: var(--c-surface);
+  border-radius: 10px;
+  background: var(--c-surface-2);
 }
 
 .set-entries__item {
@@ -106,7 +105,7 @@
 }
 
 .set-entries__item + .set-entries__item {
-  border-top: 1px solid var(--c-border);
+  border-top: 0.5px solid var(--c-sep);
 }
 
 .set-entries__text {
@@ -197,9 +196,8 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-2);
-  background: var(--c-surface);
+  border-radius: 10px;
+  background: var(--c-surface-2);
 }
 
 .set-backlist__item {
@@ -211,7 +209,7 @@
 }
 
 .set-backlist__item + .set-backlist__item {
-  border-top: 1px solid var(--c-border);
+  border-top: 0.5px solid var(--c-sep);
 }
 
 .set-backlist__size {
@@ -237,7 +235,7 @@
 }
 
 .set-lock + .set-lock {
-  border-top: 1px solid var(--c-border);
+  border-top: 0.5px solid var(--c-sep);
 }
 
 .set-lock__text {
@@ -256,9 +254,8 @@
 /* Permissions */
 .set-perms {
   margin: 0;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-2);
-  background: var(--c-surface);
+  border-radius: 10px;
+  background: var(--c-surface-2);
 }
 
 .set-perms__row {
@@ -269,7 +266,7 @@
 }
 
 .set-perms__row + .set-perms__row {
-  border-top: 1px solid var(--c-border);
+  border-top: 0.5px solid var(--c-sep);
 }
 
 .set-perms dt code {
@@ -316,7 +313,18 @@
 /* Shared scale with the other views (review round 2). */
 .set-column > .group > .group__head h2 {
   font-size: var(--fs-lg);
-  font-weight: 650;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Sections are inset cards on the grey window. */
+.set-column > .group {
+  padding: var(--s-4) var(--s-5) var(--s-5);
+  background: var(--c-surface);
+  border-radius: var(--r-3);
+  box-shadow:
+    0 0 0 0.5px var(--c-border),
+    var(--shadow-2);
 }
 
 .set-empty {

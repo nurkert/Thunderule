@@ -9,6 +9,7 @@ import type { BackupInfo, Rule } from '../../shared/model';
 import { normalizeEntry } from '../../shared/protection';
 import {
   ImportError,
+  exportRuleSet,
   exportRules,
   parseExport,
   retargetFolders,
@@ -32,6 +33,7 @@ import {
 } from '../state/actions';
 import {
   effectiveSettings,
+  filterAccounts,
   findFolder,
   policy,
   protectionEntriesOf,
@@ -318,7 +320,7 @@ function TransferPart({ account }: { account: AccountInfo }): JSX.Element {
       return;
     }
     try {
-      const parsed = parseExport(await file.text());
+      const parsed = parseExport(await file.text(), { id: account.id, name: account.name });
       const rules = retargetFolders(
         parsed.rules,
         parsed.account.id,
@@ -491,6 +493,23 @@ function TransferPart({ account }: { account: AccountInfo }): JSX.Element {
   );
 }
 
+/** One file with the rules of every account, for backups and for moving to another computer. */
+function exportAll(): void {
+  const files = filterAccounts.value.map(
+    (account) => exportRules({ id: account.id, name: account.name }, rulesOf(account.id)).file
+  );
+  download(
+    `thunderule-alle-konten-${localDate(new Date())}.json`,
+    serializeExport(exportRuleSet(files))
+  );
+  announce(
+    plural(
+      'setExportDone',
+      files.reduce((sum, file) => sum + file.rules.length, 0)
+    )
+  );
+}
+
 function TransferSection(): JSX.Element {
   return (
     <section class="group set-section" aria-labelledby="set-trans-h">
@@ -498,6 +517,13 @@ function TransferSection(): JSX.Element {
         <h2 id="set-trans-h">{t('setTransTitle')}</h2>
       </div>
       <p class="hint">{t('setTransIntro')}</p>
+      {filterAccounts.value.length > 1 && (
+        <p>
+          <button type="button" class="btn" onClick={exportAll}>
+            {t('setExportAll')}
+          </button>
+        </p>
+      )}
       <PerAccount part={TransferPart} />
     </section>
   );

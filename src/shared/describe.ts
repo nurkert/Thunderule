@@ -6,6 +6,7 @@
  * actions apart typographically; `segmentsToText` flattens it for names,
  * tooltips and screen readers.
  */
+import { blocksOf } from './alternatives';
 import { ACTION_META, TEXT_FIELDS, isDangerous, valueKind } from './fields';
 import type {
   Action,
@@ -171,6 +172,12 @@ export function describeTerm(
   return fill(template, 'text', { field, value });
 }
 
+/** A reply template is stored as "<folder URI>?messageId=<id>&subject=<subject>". */
+export function templateSubject(value: unknown): string {
+  const match = /[?&]subject=(.*)$/.exec(typeof value === 'string' ? value : '');
+  return match ? match[1]! : '';
+}
+
 export function describeAction(
   action: Action,
   phrases: Phrases,
@@ -194,6 +201,9 @@ export function describeAction(
       break;
     case 'priority':
       value = phrases.priority[action.value as Priority] ?? '';
+      break;
+    case 'template':
+      value = templateSubject(action.value);
       break;
     case 'address':
     case 'text':
@@ -261,6 +271,26 @@ export function describeRule(
     conditions = [{ kind: 'text', text: phrases.lockedTerms }];
   } else if (!rule.terms.length) {
     conditions = [{ kind: 'missing', text: phrases.noCondition }];
+  } else if (rule.match === 'blocks') {
+    // "(A and B) or C": brackets only around alternatives with several conditions.
+    const blocks = blocksOf(rule);
+    conditions = [];
+    blocks.forEach((block, index) => {
+      if (index > 0) {
+        conditions.push({ kind: 'kw', text: ` ${phrases.or} ` });
+      }
+      const inner = join(
+        block.map((term) => describeTerm(term, phrases, context)),
+        phrases.and,
+        phrases.listSeparator
+      );
+      const bracket = block.length > 1 && blocks.length > 1;
+      conditions.push(
+        ...(bracket ? [{ kind: 'text' as const, text: '(' }] : []),
+        ...inner,
+        ...(bracket ? [{ kind: 'text' as const, text: ')' }] : [])
+      );
+    });
   } else {
     const shown = rule.terms.slice(0, context.maxTerms ?? Infinity);
     const any = rule.match === 'any';

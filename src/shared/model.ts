@@ -70,10 +70,16 @@ export interface Term {
    * takes no value.
    */
   value: string | number | null;
+  /** With match "blocks": this condition begins a new alternative. */
+  startsBlock?: boolean;
 }
 
-/** all = every condition, any = at least one, everything = no conditions. */
-export type MatchMode = 'all' | 'any' | 'everything';
+/**
+ * all = every condition, any = at least one, everything = no conditions,
+ * blocks = alternatives: the conditions form blocks (see Term.startsBlock);
+ * all conditions of one block must match, and one matching block is enough.
+ */
+export type MatchMode = 'all' | 'any' | 'blocks' | 'everything';
 
 export const ACTION_TYPES = [
   'move',
@@ -147,6 +153,13 @@ export interface StoredRule extends Rule {
   index: number;
   temporary: boolean;
   lock: LockReason | null;
+  /**
+   * The Thunderbird filters this rule consists of, in order. One entry for
+   * an ordinary rule, several for a rule with alternatives (see
+   * src/shared/alternatives.ts). When present, `index` is the position in
+   * the merged list and these entries carry the raw positions.
+   */
+  parts?: RuleTarget[];
 }
 
 /** Identifies a stored rule; the name guards against stale indexes. */
@@ -177,6 +190,8 @@ export interface Capabilities {
   addressBooks: { uri: string; name: string }[];
   customTerms: { id: string; name: string }[];
   customActions: { id: string; name: string }[];
+  /** Message templates for "reply with template": the stored value and its subject. */
+  templates: { uri: string; subject: string }[];
 }
 
 export interface FolderInfo {
@@ -222,6 +237,19 @@ export interface PreviewRequest {
   watch?: string[];
 }
 
+/** A matching message with the state a run might change. */
+export interface PreviewId {
+  /** Message-ID header. */
+  id: string;
+  folder: string;
+  accountId: string;
+  read: boolean;
+  flagged: boolean;
+  tags: string[];
+  /** Thunderbird's numeric priority (nsMsgPriority). */
+  priority: number;
+}
+
 export interface PreviewResult {
   channel: string;
   cancelled: boolean;
@@ -232,7 +260,7 @@ export interface PreviewResult {
   truncated: boolean;
   warnings: PreviewWarning[];
   folders: { folder: FolderInfo; total: number; matched: number }[];
-  ids?: { id: string; folder: string; accountId: string }[];
+  ids?: PreviewId[];
 }
 
 export interface RunRequest {
@@ -245,6 +273,18 @@ export interface UndoMoveRequest {
   from: Pick<FolderRef, 'accountId' | 'path'>;
   to: Pick<FolderRef, 'accountId' | 'path'>;
   messageIds: string[];
+}
+
+/** What to put back in one folder to take a run back. Lists hold Message-IDs. */
+export interface RestoreRequest {
+  folder: Pick<FolderRef, 'accountId' | 'path'>;
+  markUnread?: string[];
+  markRead?: string[];
+  unflag?: string[];
+  /** tag key -> messages the tag was added to */
+  removeTags?: Record<string, string[]>;
+  /** previous numeric priority -> messages */
+  priorities?: Record<string, string[]>;
 }
 
 export interface ExplainResult {
@@ -340,6 +380,7 @@ export interface ThunderuleApi {
   cancelPreview(channel: string): Promise<void>;
   runRules(request: RunRequest): Promise<{ folders: FolderInfo[] }>;
   undoMove(request: UndoMoveRequest): Promise<{ moved: number; missing: number }>;
+  restoreMessages(request: RestoreRequest): Promise<{ restored: number }>;
   explainMessage(request: {
     messageId: number;
     headers?: Record<string, string[]>;
@@ -384,8 +425,9 @@ export function emptyRule(): Rule {
   };
 }
 
-export function targetOf(rule: Pick<StoredRule, 'index' | 'name'>): RuleTarget {
-  return { index: rule.index, name: rule.name };
+/** The (first) Thunderbird filter behind a rule. */
+export function targetOf(rule: Pick<StoredRule, 'index' | 'name' | 'parts'>): RuleTarget {
+  return rule.parts?.[0] ?? { index: rule.index, name: rule.name };
 }
 
 /** Strips list bookkeeping so a stored rule can be saved, exported or compared. */
