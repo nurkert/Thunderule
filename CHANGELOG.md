@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to Thunderule are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0]
+
+First release.
+
+### Added
+
+- Rule list for Thunderbird's native message filters: every rule explained in
+  one sentence, search, filters, bulk actions, reordering by drag and drop or
+  keyboard, duplicate, copy to another account, run now.
+- Rule editor with a live preview that runs the real Thunderbird search and
+  says what it could not check.
+- "From selection": tick messages, confirm what they have in common, save the
+  rule or run it once. Also reachable from the message list's context menu.
+- Cleanup assistant: senders, domains and subject tags that fill a folder,
+  each sortable into a folder in one step, with undo.
+- Temporary rules: run once without saving, or expire on a date.
+- Protection list: senders no rule may sort away, stored as an ordinary
+  filter at the top of the list.
+- Log view based on Thunderbird's own filter log, with hit counts per rule
+  and undo for manual runs.
+- Export and import as readable JSON, automatic backups of the filter file
+  before the first change of a session, restore from backup.
+- German and English interface, light and dark colour scheme.

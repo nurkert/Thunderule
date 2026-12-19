@@ -1,0 +1,324 @@
+/* Protokoll view. */
+
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  min-width: 0;
+}
+
+.log-accounts,
+.log-runs,
+.log-entries {
+  min-width: 0;
+}
+
+/* Accounts and logging ------------------------------------------------- */
+
+.log-account {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.log-account__main {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.log-account__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.log-account__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex: none;
+}
+
+.log-account__note {
+  margin: 0;
+}
+
+/* Manual runs ------------------------------------------------------------ */
+
+.log-runs__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.log-run {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1.4fr) minmax(0, 1fr) 6rem 9rem;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 36px;
+  padding: var(--s-1) 0;
+  border-bottom: 1px solid var(--c-border);
+  font-size: var(--fs-sm);
+}
+
+.log-run > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log-run__time {
+  font-variant-numeric: tabular-nums;
+}
+
+.log-run__count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.log-run__state {
+  text-align: right;
+}
+
+/* Controls ----------------------------------------------------------------- */
+
+.log-controls {
+  flex-wrap: wrap;
+  margin-bottom: var(--s-3);
+}
+
+.log-select {
+  min-width: 12rem;
+  max-width: 20rem;
+}
+
+.log-select .field {
+  width: 100%;
+}
+
+.log-search {
+  flex: 1 1 14rem;
+  max-width: 22rem;
+  min-width: 10rem;
+}
+
+.log-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.log-loading {
+  margin: var(--s-2) 0;
+}
+
+/* Per-rule summary ----------------------------------------------------------- */
+
+.log-summary {
+  margin-bottom: var(--s-4);
+}
+
+.log-summary__head {
+  margin: var(--s-3) 0 var(--s-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+
+.log-summary__head--none {
+  margin-top: var(--s-4);
+}
+
+.log-summary__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 24rem));
+  gap: var(--s-1) var(--s-3);
+}
+
+.log-sum {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name count'
+    'account last';
+  gap: 0 var(--s-2);
+  width: 100%;
+  padding: var(--s-1) var(--s-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-2);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.log-sum:hover:not(:disabled) {
+  background: var(--c-surface-2);
+}
+
+.log-sum[aria-pressed='true'] {
+  background: var(--c-selected);
+  border-color: var(--c-accent);
+}
+
+.log-sum:disabled {
+  cursor: default;
+  color: var(--c-text-muted);
+}
+
+.log-sum__name {
+  grid-area: name;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.log-sum__count {
+  grid-area: count;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.log-sum__account {
+  grid-area: account;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+}
+
+.log-sum__last {
+  grid-area: last;
+  justify-self: end;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+/* Entry list ------------------------------------------------------------------ */
+
+.log-table {
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-2);
+  background: var(--c-surface);
+  overflow: hidden;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.log-table.is-dim {
+  opacity: 0.6;
+}
+
+.log-table .vlist {
+  height: clamp(240px, 52vh, 720px);
+  scrollbar-gutter: stable;
+}
+
+.log-row {
+  display: grid;
+  grid-template-columns:
+    9.5rem minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1.2fr)
+    minmax(0, 1.8fr);
+  align-items: center;
+  gap: var(--s-3);
+  height: 32px;
+  padding: 0 var(--s-3);
+  border-bottom: 1px solid var(--c-border);
+  font-size: var(--fs-sm);
+}
+
+.log-row--head {
+  height: 30px;
+  background: var(--c-surface-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--c-text-muted);
+  scrollbar-gutter: stable;
+}
+
+.log-row--head > span,
+.log-cell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log-cell--time {
+  font-variant-numeric: tabular-nums;
+}
+
+.log-cell--rule {
+  font-weight: 600;
+}
+
+.log-cell--rule .muted {
+  font-weight: 400;
+}
+
+/* Destructive area ------------------------------------------------------------ */
+
+.log-danger {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  justify-content: flex-end;
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--c-border);
+}
+
+@media (max-width: 900px) {
+  .log-run {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .log-run__folders,
+  .log-run__count {
+    text-align: left;
+  }
+
+  .log-row {
+    grid-template-columns: 8rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+
+  .log-row > :nth-child(4) {
+    display: none;
+  }
+}
+
+/* Shared scale with the other views (review round 2). */
+.log > .group > .group__head h2 {
+  font-size: var(--fs-lg);
+  font-weight: 650;
+}
+
+.log .empty {
+  gap: var(--s-1);
+  padding-block: var(--s-2);
+}
+
+.log .empty h2 {
+  font-size: var(--fs-md);
+}
+
+.log .empty p {
+  font-size: var(--fs-sm);
+}
+
+.log-accounts {
+  max-width: 760px;
+}

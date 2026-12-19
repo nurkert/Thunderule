@@ -1,0 +1,51 @@
+{
+  "name": "thunderule",
+  "version": "0.1.0",
+  "description": "A fast, modern rule manager for Thunderbird's native message filters.",
+  "private": true,
+  "type": "module",
+  "license": "MPL-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:release": "node scripts/build.mjs --package --self-hosted",
+    "build:test": "node scripts/build.mjs --selftest",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
+    "dev": "node scripts/build.mjs --dev --watch",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "package": "node scripts/build.mjs --package",
+    "screenshots": "node scripts/shots.mjs docs/screenshots",
+    "test": "vitest run",
+    "test:integration": "node scripts/integration.mjs",
+    "test:ui": "node scripts/ui-test.mjs",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "watch": "node scripts/build.mjs --watch"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nurkert/Thunderule.git"
+  },
+  "homepage": "https://github.com/nurkert/Thunderule",
+  "bugs": {
+    "url": "https://github.com/nurkert/Thunderule/issues"
+  }
+}

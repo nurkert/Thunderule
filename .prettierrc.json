@@ -1,0 +1,11 @@
+{
+  "singleQuote": true,
+  "printWidth": 100,
+  "trailingComma": "es5",
+  "overrides": [
+    {
+      "files": "src/experiment/**/*.js",
+      "options": { "singleQuote": false, "arrowParens": "avoid" }
+    }
+  ]
+}

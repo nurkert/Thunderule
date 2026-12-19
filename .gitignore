@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-test/
+dist-dev/
+web-ext-artifacts/
+test/ui/failures/
+*.log
+.DS_Store
+.impeccable/

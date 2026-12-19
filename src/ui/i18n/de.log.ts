@@ -1,0 +1,81 @@
+/** German texts: the log view (manual runs and Thunderbird's filter log). */
+export const deLog = {
+  logTitle: 'Protokoll',
+  logSubtitle: 'Was Regeln getan haben, und was du davon zurücknehmen kannst.',
+  logRefresh: 'Aktualisieren',
+  logNoAccounts: 'Kein Konto mit Regeln',
+  logNoAccountsBody: 'Sobald ein Konto Regeln unterstützt, erscheint hier sein Protokoll.',
+
+  logSettingsHead: 'Protokollierung',
+  logKeep: 'Protokoll führen',
+  logKeepNote:
+    'Thunderbird schreibt dieses Protokoll selbst und nur auf diesem Rechner. Thunderule liest es nur.',
+  logOffNote:
+    'Das Protokoll ist aus. Was Regeln automatisch bei neuen Mails tun, wird für dieses Konto nicht aufgezeichnet.',
+  logClear: 'Protokoll leeren',
+  logClearAria: 'Protokoll von {account} leeren',
+  logClearTitle: 'Protokoll von {account} leeren?',
+  logClearBody:
+    'Alle Einträge dieses Kontos werden aus dem Thunderbird-Protokoll gelöscht. Das lässt sich nicht rückgängig machen. Deine Regeln bleiben unverändert.',
+  logClearDone: 'Protokoll von {account} geleert',
+  logLoggingFailed: 'Das Protokoll von {account} ließ sich nicht ein- oder ausschalten.',
+
+  logRunsHead: 'Ausführungen von Hand',
+  logRunsEmpty: 'Noch keine Ausführung',
+  logRunsEmptyBody:
+    'Wenn du Regeln mit „Jetzt ausführen“ anwendest, steht hier, was sie verschoben haben.',
+  logRunsList: 'Ausführungen von Hand',
+  logRunOnce: 'Einmalig',
+  logRunOnceTitle: 'Diese Regel wurde nicht gespeichert',
+  logRunUndone: 'rückgängig gemacht',
+  logRunNoMoves: 'nichts verschoben',
+  logRunNoRules: 'Regel ohne Namen',
+  logRunMatched_one: '{count} Mail',
+  logRunMatched_other: '{count} Mails',
+  logRunUndoAria: 'Ausführung vom {time} rückgängig machen',
+
+  logEntriesHead: 'Was Regeln getan haben',
+  logRange: 'Zeitraum',
+  logRange7: '7 Tage',
+  logRange30: '30 Tage',
+  logRangeAll: 'Alles',
+  logRuleFilter: 'Regel',
+  logRuleFilterAll: 'Alle Regeln',
+  logSearch: 'Absender oder Betreff suchen',
+  logSearchPlaceholder: 'Absender oder Betreff',
+  logShownCount_one: '{count} Eintrag',
+  logShownCount_other: '{count} Einträge',
+  logShownOf: '{shown} von {total} Einträgen',
+  logTruncated: 'Es werden nur die neuesten {count} Einträge geladen.',
+
+  logSummaryHead: 'Pro Regel im Zeitraum',
+  logSummaryMails_one: '{count} Mail',
+  logSummaryMails_other: '{count} Mails',
+  logSummaryLast: 'zuletzt {time}',
+  logSummaryFilter: 'Nur Einträge der Regel „{rule}“ zeigen',
+  logSummaryNone: 'Keine Treffer im Zeitraum',
+  logSummaryNoneHint: 'Diese Regeln haben im Zeitraum nichts getan.',
+  logSummaryAccount: 'Konto {account}',
+
+  logListLabel: 'Protokolleinträge',
+  logColTime: 'Zeit',
+  logColRule: 'Regel',
+  logColAction: 'Aktion',
+  logColSender: 'Absender',
+  logColSubject: 'Betreff',
+  logNoSubject: '(ohne Betreff)',
+  logUnknownTime: 'Zeit unbekannt',
+
+  logLoading: 'Lade Protokoll …',
+  logError: 'Das Protokoll von {account} konnte nicht gelesen werden: {detail}',
+  logRetry: 'Erneut versuchen',
+  logEmptyRange: 'Keine Einträge im Zeitraum',
+  logEmptyRangeBody:
+    'Das Protokoll ist an, aber in diesem Zeitraum hat keine Regel etwas getan. Wähle einen längeren Zeitraum.',
+  logEmptyFilter: 'Kein passender Eintrag',
+  logEmptyFilterBody: 'Kein Eintrag passt zu Regel und Suche.',
+  logEmptyFilterReset: 'Filter zurücksetzen',
+  logAllOff: 'Das Protokoll ist ausgeschaltet',
+  logAllOffBody:
+    'Ohne Protokoll fehlt, was Regeln automatisch getan haben. Schalte es oben ein, dann zeichnet Thunderbird ab der nächsten Mail auf.',
+} as const;

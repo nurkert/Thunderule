@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, types, unit tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - name: Build and package
+        run: npm run build:release
+      - name: Check that the package is reproducible
+        run: |
+          first="$(sha256sum web-ext-artifacts/*.xpi)"
+          npm run build:release
+          second="$(sha256sum web-ext-artifacts/*.xpi)"
+          echo "$first"
+          test "$first" = "$second"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thunderule-xpi
+          path: |
+            web-ext-artifacts/*.xpi
+            web-ext-artifacts/*.sha256
+            web-ext-artifacts/updates.json
+          if-no-files-found: error
+
+  ui:
+    name: UI tests (headless Firefox, mocked Thunderbird)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:ui
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ui-test-failures
+          path: test/ui/failures/
+          if-no-files-found: ignore
+
+  integration:
+    name: Integration (Thunderbird ${{ matrix.thunderbird.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        thunderbird:
+          # The oldest release the manifest allows (strict_min_version).
+          - name: 140.0 ESR, minimum
+            url: https://archive.mozilla.org/pub/thunderbird/releases/140.0esr/linux-x86_64/en-US/thunderbird-140.0esr.tar.xz
+          - name: ESR, latest
+            url: https://download.mozilla.org/?product=thunderbird-esr-latest-ssl&os=linux64&lang=en-US
+          - name: release, latest
+            url: https://download.mozilla.org/?product=thunderbird-latest-ssl&os=linux64&lang=en-US
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install Thunderbird
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-3-0t64 libdbus-glib-1-2 libasound2t64 libx11-xcb1 libxtst6
+          curl --fail --silent --show-error --location --output thunderbird.tar.xz "${{ matrix.thunderbird.url }}"
+          mkdir -p "$RUNNER_TEMP/tb"
+          tar --extract --file thunderbird.tar.xz --directory "$RUNNER_TEMP/tb"
+          echo "THUNDERBIRD_BIN=$RUNNER_TEMP/tb/thunderbird/thunderbird" >> "$GITHUB_ENV"
+      - name: Run the self-test inside Thunderbird
+        run: npm run test:integration

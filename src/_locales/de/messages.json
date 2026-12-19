@@ -1,0 +1,20 @@
+{
+  "extensionName": {
+    "message": "Thunderule"
+  },
+  "extensionDescription": {
+    "message": "Schnelle, moderne Verwaltung für Thunderbirds eigene Nachrichtenfilter: Regeln aus markierten Mails bauen, Treffer vorab sehen, einmal ausführen oder ablaufen lassen."
+  },
+  "actionTitle": {
+    "message": "Thunderule öffnen"
+  },
+  "commandOpen": {
+    "message": "Thunderule öffnen"
+  },
+  "commandFromSelection": {
+    "message": "Regel aus den markierten Nachrichten erstellen"
+  },
+  "menuFromSelection": {
+    "message": "Regel aus Auswahl erstellen…"
+  }
+}

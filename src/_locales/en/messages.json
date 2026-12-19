@@ -1,0 +1,20 @@
+{
+  "extensionName": {
+    "message": "Thunderule"
+  },
+  "extensionDescription": {
+    "message": "A fast, modern manager for Thunderbird's own message filters: build rules from selected messages, preview what they hit, run them once or let them expire."
+  },
+  "actionTitle": {
+    "message": "Open Thunderule"
+  },
+  "commandOpen": {
+    "message": "Open Thunderule"
+  },
+  "commandFromSelection": {
+    "message": "Create a rule from the selected messages"
+  },
+  "menuFromSelection": {
+    "message": "Create rule from selection…"
+  }
+}

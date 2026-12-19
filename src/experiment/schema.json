@@ -1,0 +1,272 @@
+[
+  {
+    "namespace": "thunderule",
+    "description": "Read, write, preview and run Thunderbird's native message filters.",
+    "functions": [
+      {
+        "name": "getCapabilities",
+        "type": "function",
+        "async": true,
+        "description": "Describes which fields, operators and actions the given account supports.",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "listRules",
+        "type": "function",
+        "async": true,
+        "description": "Returns all filters of the account in execution order.",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "saveRule",
+        "type": "function",
+        "async": true,
+        "description": "Creates a filter (request.target is null) or updates the filter request.target points at.",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string"
+          },
+          {
+            "name": "request",
+            "type": "any"
+          }
+        ]
+      },
+      {
+        "name": "deleteRules",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string"
+          },
+          {
+            "name": "targets",
+            "type": "array",
+            "items": {
+              "type": "any"
+            }
+          }
+        ]
+      },
+      {
+        "name": "setRulesEnabled",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string"
+          },
+          {
+            "name": "targets",
+            "type": "array",
+            "items": {
+              "type": "any"
+            }
+          },
+          {
+            "name": "enabled",
+            "type": "boolean"
+          }
+        ]
+      },
+      {
+        "name": "moveRule",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string"
+          },
+          {
+            "name": "target",
+            "type": "any"
+          },
+          {
+            "name": "toIndex",
+            "type": "integer",
+            "minimum": 0
+          }
+        ]
+      },
+      {
+        "name": "preview",
+        "type": "function",
+        "async": true,
+        "description": "Dry run: reports which existing messages a rule would match. Never changes anything.",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "any"
+          }
+        ]
+      },
+      {
+        "name": "cancelPreview",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "channel",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "runRules",
+        "type": "function",
+        "async": true,
+        "description": "Applies the given rules to folders right now, using Thunderbird's own filter runner.",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "any"
+          }
+        ]
+      },
+      {
+        "name": "undoMove",
+        "type": "function",
+        "async": true,
+        "description": "Moves messages (identified by Message-ID header) from one folder back to another.",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "any"
+          }
+        ]
+      },
+      {
+        "name": "explainMessage",
+        "type": "function",
+        "async": true,
+        "description": "Reports which filters of the message's account match a single message, in execution order.",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "any"
+          }
+        ]
+      },
+      {
+        "name": "scanFolders",
+        "type": "function",
+        "async": true,
+        "description": "Aggregates senders, domains and subject tags of folders for the cleanup assistant.",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "any"
+          }
+        ]
+      },
+      {
+        "name": "setLogging",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string"
+          },
+          {
+            "name": "enabled",
+            "type": "boolean"
+          }
+        ]
+      },
+      {
+        "name": "readLog",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string"
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "optional": true
+          }
+        ]
+      },
+      {
+        "name": "clearLog",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "createBackup",
+        "type": "function",
+        "async": true,
+        "description": "Copies the account's filter file into the backup folder now.",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "listBackups",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "restoreBackup",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "name": "onProgress",
+        "type": "function",
+        "description": "Fired while a preview, scan or run is in progress.",
+        "parameters": [
+          {
+            "name": "progress",
+            "type": "any"
+          }
+        ]
+      }
+    ]
+  }
+]

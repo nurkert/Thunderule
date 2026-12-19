@@ -1,0 +1,73 @@
+name: Release
+
+# Pushing a tag like v0.2.0 runs the full test suite, builds the add-on and
+# publishes a GitHub release with the .xpi, its checksum, a signed build
+# provenance attestation and the update manifest Thunderbird reads.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check that the tag matches package.json
+        run: |
+          version="$(node --print "require('./package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: npm run build:release
+      - name: Extract release notes from the changelog
+        run: |
+          awk -v version="$VERSION" '
+            /^## \[/ { printing = index($0, "[" version "]") > 0; next }
+            printing { print }
+          ' CHANGELOG.md > release-notes.md
+          if ! grep --quiet '[^[:space:]]' release-notes.md; then
+            echo "::error::CHANGELOG.md has no section for $VERSION"
+            exit 1
+          fi
+          {
+            echo
+            echo '### Verify the download'
+            echo
+            echo '```'
+            cat web-ext-artifacts/*.sha256
+            echo '```'
+            echo
+            echo "Build provenance: \`gh attestation verify thunderule-$VERSION.xpi --repo $GITHUB_REPOSITORY\`"
+          } >> release-notes.md
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: web-ext-artifacts/*.xpi
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            web-ext-artifacts/*.xpi \
+            web-ext-artifacts/*.sha256 \
+            web-ext-artifacts/updates.json \
+            --title "Thunderule $VERSION" \
+            --notes-file release-notes.md \
+            --verify-tag

@@ -1,0 +1,11 @@
+dist/
+dist-test/
+dist-dev/
+web-ext-artifacts/
+node_modules/
+package-lock.json
+test/ui/failures/
+docs/*.png
+docs/*.svg
+LICENSE
+.impeccable/
